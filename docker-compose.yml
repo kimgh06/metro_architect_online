@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: metro-postgres
+    restart: unless-stopped
+    ports:
+      - "2702:5432"
+    environment:
+      POSTGRES_USER: metro
+      POSTGRES_PASSWORD: metro_pass
+      POSTGRES_DB: metro_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U metro"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: metro-redis
+    restart: unless-stopped
+    ports:
+      - "2703:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: metro-api
+    restart: unless-stopped
+    ports:
+      - "2701:2701"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://metro:metro_pass@postgres:5432/metro_db
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: metro-web
+    restart: unless-stopped
+    ports:
+      - "2700:2700"
+    env_file: .env
+    environment:
+      NEXT_PUBLIC_API_URL: http://api:2701
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  redis_data:

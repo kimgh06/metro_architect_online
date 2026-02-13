@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Player {
+  id           String       @id @default(uuid())
+  name         String       @unique
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  scores       ScoreEntry[]
+}
+
+model Season {
+  id        String       @id @default(uuid())
+  name      String
+  startDate DateTime?
+  endDate   DateTime?
+  isActive  Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  scores    ScoreEntry[]
+}
+
+model ScoreEntry {
+  id              String   @id @default(uuid())
+  playerId        String
+  seasonId        String
+  score           Int
+  replayData      Json
+  seed            Int
+  endTick         Int
+  totalPassengers Int
+  verified        Boolean  @default(false)
+  submittedAt     DateTime @default(now())
+
+  player Player @relation(fields: [playerId], references: [id])
+  season Season @relation(fields: [seasonId], references: [id])
+
+  @@index([seasonId, score(sort: Desc)])
+  @@index([playerId])
+}

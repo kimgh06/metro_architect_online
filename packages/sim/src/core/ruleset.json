@@ -1,0 +1,51 @@
+{
+  "version": "1.0.0",
+  "city": {
+    "defaultWidth": 20,
+    "defaultHeight": 20,
+    "residentialRatio": 400,
+    "commercialRatio": 350,
+    "industrialRatio": 250
+  },
+  "economy": {
+    "initialFunds": 500000,
+    "railBuildCostPerUnit": 1000,
+    "stationCost": 15000,
+    "trainCost": 25000,
+    "railMaintenancePerUnit": 50,
+    "trainMaintenance": 2000,
+    "farePerPassenger": 200,
+    "maintenanceInterval": 50
+  },
+  "trust": {
+    "initial": 700,
+    "max": 1000,
+    "deficitDecay": 15,
+    "surplusRecovery": 5,
+    "bankruptcyThreshold": 0,
+    "bankruptcyTurnsToLose": 5
+  },
+  "demand": {
+    "baseGenerationRate": 30,
+    "peakMultiplier": 2000,
+    "decayRate": 50
+  },
+  "train": {
+    "defaultCapacity": 100,
+    "speedPerTick": 50,
+    "boardingTimePerPassenger": 1
+  },
+  "station": {
+    "defaultCapacity": 200,
+    "overflowPenalty": 10
+  },
+  "scoring": {
+    "passengerWeight": 100,
+    "punctualityWeight": 500,
+    "surplusStreakWeight": 2000,
+    "congestionPenalty": 300
+  },
+  "ticksPerTurn": 50,
+  "maxTicks": 5000,
+  "heatmapUpdateInterval": 25
+}
