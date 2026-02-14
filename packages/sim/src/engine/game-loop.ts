@@ -50,6 +50,12 @@ export class GameLoop {
       ActionHandler.handleAll(state, input.actions, this.ruleset);
     }
 
+    // Don't advance time until at least one line exists
+    const hasLines = Object.keys(state.lines).length > 0;
+    if (!hasLines) {
+      return;
+    }
+
     // 2. Generate demand - add passengers to stations
     const newPassengers = this.demandModel.generateDemand(state, this.rng, this.ruleset);
     for (const [stationId, passengers] of newPassengers) {
@@ -84,9 +90,10 @@ export class GameLoop {
       }
     }
 
-    // 6. Check max ticks (game time limit)
-    if (state.tick >= this.ruleset.maxTicks) {
-      console.log('[GL] GAME OVER | time limit | tick:', state.tick);
+    // 6. Check max turns (game time limit)
+    const currentTurn = Math.floor(state.tick / this.ruleset.ticksPerTurn);
+    if (currentTurn >= this.ruleset.maxTurns) {
+      console.log('[GL] GAME OVER | time limit | turn:', currentTurn, '| tick:', state.tick);
       state.gameOver = true;
       state.gameOverReason = 'Time limit reached';
       return;

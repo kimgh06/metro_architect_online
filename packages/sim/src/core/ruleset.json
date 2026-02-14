@@ -3,9 +3,9 @@
   "city": {
     "defaultWidth": 20,
     "defaultHeight": 20,
-    "residentialRatio": 400,
-    "commercialRatio": 350,
-    "industrialRatio": 250
+    "residentialRatio": 500,
+    "commercialRatio": 300,
+    "industrialRatio": 200
   },
   "economy": {
     "initialFunds": 500000,
@@ -73,7 +73,8 @@
     "surplusStreakWeight": 2000,
     "congestionPenalty": 300
   },
-  "ticksPerTurn": 50,
-  "maxTicks": 5000,
+  "ticksPerTurn": 450,
+  "maxTurns": 25,
+  "maxTicks": 11250,
   "heatmapUpdateInterval": 25
 }

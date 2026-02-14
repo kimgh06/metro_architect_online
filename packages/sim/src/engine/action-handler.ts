@@ -27,6 +27,9 @@ export class ActionHandler {
       case 'REMOVE_STATION':
         result = StationManager.remove(state, action.stationId);
         break;
+      case 'RENAME_STATION':
+        result = StationManager.rename(state, action.stationId, action.newName);
+        break;
       case 'CREATE_LINE':
         result = LineManager.create(state, action.stationIds, action.name, action.color, ruleset);
         break;

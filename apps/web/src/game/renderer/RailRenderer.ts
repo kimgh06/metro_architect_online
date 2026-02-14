@@ -2,11 +2,21 @@ import { Container, Graphics } from 'pixi.js';
 import type { SimulationState } from '@metro/sim';
 import { THEME, CELL_SIZE, TRACK_WIDTH } from './theme';
 
+interface TrainPosition {
+  cx: number;
+  cy: number;
+  segmentIndex: number;
+  progress: number;
+  direction: number;
+}
+
 export class RailRenderer {
   container: Container;
   private trackGraphics: Graphics;
   private stationGraphics: Graphics;
   private trainGraphics: Graphics;
+  private trainPositions = new Map<string, TrainPosition>();
+  private lerpFactor = 0.25; // Smoothing factor (lower = smoother but more lag, higher = more responsive)
 
   constructor() {
     this.container = new Container();
@@ -27,21 +37,35 @@ export class RailRenderer {
   private renderTracks(state: SimulationState): void {
     this.trackGraphics.clear();
 
+    // Build track -> line mapping for colored tracks
+    const trackToLine = new Map<string, string>();
+    for (const line of Object.values(state.lines)) {
+      for (const trackId of line.trackIds) {
+        if (!trackToLine.has(trackId)) {
+          trackToLine.set(trackId, line.color);
+        }
+      }
+    }
+
     for (const track of Object.values(state.tracks)) {
       const x1 = track.from.x * CELL_SIZE + CELL_SIZE / 2;
       const y1 = track.from.y * CELL_SIZE + CELL_SIZE / 2;
       const x2 = track.to.x * CELL_SIZE + CELL_SIZE / 2;
       const y2 = track.to.y * CELL_SIZE + CELL_SIZE / 2;
 
+      // Use line color if track belongs to a line, otherwise use default
+      const lineColor = trackToLine.get(track.id);
+      const trackColor = lineColor ? parseInt(lineColor.replace('#', ''), 16) : THEME.track;
+
       // Track glow (wider, more transparent)
       this.trackGraphics.moveTo(x1, y1);
       this.trackGraphics.lineTo(x2, y2);
-      this.trackGraphics.stroke({ width: TRACK_WIDTH + 4, color: THEME.track, alpha: 0.15 });
+      this.trackGraphics.stroke({ width: TRACK_WIDTH + 4, color: trackColor, alpha: 0.15 });
 
       // Main track line
       this.trackGraphics.moveTo(x1, y1);
       this.trackGraphics.lineTo(x2, y2);
-      this.trackGraphics.stroke({ width: TRACK_WIDTH, color: THEME.track, alpha: 0.9 });
+      this.trackGraphics.stroke({ width: TRACK_WIDTH, color: trackColor, alpha: 0.9 });
     }
   }
 
@@ -93,8 +117,36 @@ export class RailRenderer {
       const actualFrom = train.direction === 1 ? fromStation : toStation;
       const actualTo = train.direction === 1 ? toStation : fromStation;
 
-      const cx = (actualFrom.pos.x + (actualTo.pos.x - actualFrom.pos.x) * t) * CELL_SIZE + CELL_SIZE / 2;
-      const cy = (actualFrom.pos.y + (actualTo.pos.y - actualFrom.pos.y) * t) * CELL_SIZE + CELL_SIZE / 2;
+      // Calculate target position
+      const targetX = (actualFrom.pos.x + (actualTo.pos.x - actualFrom.pos.x) * t) * CELL_SIZE + CELL_SIZE / 2;
+      const targetY = (actualFrom.pos.y + (actualTo.pos.y - actualFrom.pos.y) * t) * CELL_SIZE + CELL_SIZE / 2;
+
+      // Get or initialize previous position
+      let prevPos = this.trainPositions.get(train.id);
+      if (!prevPos ||
+          prevPos.segmentIndex !== train.currentSegmentIndex ||
+          prevPos.direction !== train.direction) {
+        // Reset interpolation on segment/direction change
+        prevPos = {
+          cx: targetX,
+          cy: targetY,
+          segmentIndex: train.currentSegmentIndex,
+          progress: train.progress,
+          direction: train.direction,
+        };
+        this.trainPositions.set(train.id, prevPos);
+      }
+
+      // Smooth interpolation (lerp)
+      const cx = prevPos.cx + (targetX - prevPos.cx) * this.lerpFactor;
+      const cy = prevPos.cy + (targetY - prevPos.cy) * this.lerpFactor;
+
+      // Update stored position
+      prevPos.cx = cx;
+      prevPos.cy = cy;
+      prevPos.segmentIndex = train.currentSegmentIndex;
+      prevPos.progress = train.progress;
+      prevPos.direction = train.direction;
 
       // Tier-based rendering (fallback to 'local' for backward compatibility)
       const tier = train.tier || 'local';
@@ -116,6 +168,14 @@ export class RailRenderer {
       if (fillRatio > 0) {
         this.trainGraphics.circle(cx, cy, trainSize * 0.6);
         this.trainGraphics.fill({ color: 0xffffff, alpha: fillRatio * 0.8 });
+      }
+    }
+
+    // Clean up positions for removed trains
+    const trainIds = new Set(Object.keys(state.trains));
+    for (const trainId of this.trainPositions.keys()) {
+      if (!trainIds.has(trainId)) {
+        this.trainPositions.delete(trainId);
       }
     }
   }

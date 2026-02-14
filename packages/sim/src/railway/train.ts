@@ -1,4 +1,4 @@
-import type { SimulationState, Ruleset, ActionResult, Train, TrainTier } from '../core/types';
+import type { SimulationState, Ruleset, ActionResult, TrainTier } from '../core/types';
 
 export class TrainManager {
   /** Add a train to a line */
@@ -7,8 +7,15 @@ export class TrainManager {
     if (!line) return { success: false, error: 'Line not found' };
     if (line.stationIds.length < 2) return { success: false, error: 'Line has no route' };
 
+    // Debug: Check ruleset structure
+    if (!ruleset.train || !ruleset.train.tiers) {
+      return { success: false, error: `Ruleset missing train tiers (version: ${ruleset.version})` };
+    }
+
     const tierConfig = ruleset.train.tiers[tier];
-    if (!tierConfig) return { success: false, error: 'Invalid train tier' };
+    if (!tierConfig) {
+      return { success: false, error: `Invalid train tier: ${tier} (available: ${Object.keys(ruleset.train.tiers).join(', ')})` };
+    }
 
     if (state.economy.funds < tierConfig.cost) {
       return { success: false, error: 'Insufficient funds' };
@@ -23,14 +30,14 @@ export class TrainManager {
       tier,
       currentSegmentIndex: 0,
       progress: 0,
-      direction: 1,
+      direction: 1 as 1,
       passengers: 0,
       capacity: tierConfig.capacity,
       currentSpeed: 0,
       maxSpeed: tierConfig.maxSpeed,
       acceleration: tierConfig.acceleration,
       deceleration: tierConfig.deceleration,
-      dwellTicksRemaining: 0,
+      dwellTicksRemaining: 0 as 0,
     };
 
     line.trainCount++;
@@ -108,8 +115,14 @@ export class TrainManager {
         const station = state.stations[stationId];
 
         if (station) {
-          // Unload passengers whose destination is this station
-          const unloaded = Math.trunc(train.passengers * 300 / 1000); // ~30% unload
+          // Check if this is a terminal station (route endpoint)
+          const isTerminalStation =
+            (train.direction === 1 && train.currentSegmentIndex === maxSegments - 1) ||
+            (train.direction === -1 && train.currentSegmentIndex === 0);
+
+          // Unload passengers: 100% at terminals, 30% at intermediate stations
+          const unloadRatio = isTerminalStation ? 1000 : 300; // permille
+          const unloaded = Math.trunc(train.passengers * unloadRatio / 1000);
           processed += unloaded;
           line.turnProcessedPassengers += unloaded; // Track per-line
           train.passengers = Math.max(0, train.passengers - unloaded);

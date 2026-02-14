@@ -6,11 +6,15 @@ import type { SimulationState } from '@metro/sim';
 import { BuildPanel } from '@/ui/components/BuildPanel';
 import { GameHud } from '@/ui/components/GameHud';
 import { HeatmapToggle } from '@/ui/components/HeatmapToggle';
+import { StationTooltip } from '@/ui/components/StationTooltip';
 import { LineManager } from '@/ui/components/LineManager';
+import { LineCreatorPanel } from '@/ui/components/LineCreatorPanel';
+import { StationDetailPanel } from '@/ui/components/StationDetailPanel';
 import { GameOverScreen } from '@/ui/components/GameOverScreen';
 import { MicroBadge } from '@/ui/components/MicroBadge';
 import { SettingsModal } from '@/ui/components/SettingsModal';
 import { ActionGuide } from '@/ui/components/ActionGuide';
+import { TurnEndNotification } from '@/ui/components/TurnEndNotification';
 import { uploadReplay } from '@/game/ReplayUploader';
 import type { HeatmapMode } from '@/game/renderer/HeatmapRenderer';
 
@@ -21,8 +25,11 @@ export default function GameClient() {
   const gameRef = useRef<GameManager | null>(null);
 
   const [state, setState] = useState<SimulationState | null>(null);
-  const [buildMode, setBuildMode] = useState<BuildMode>('select');
+  const [buildMode, setBuildMode] = useState<BuildMode>('move');
   const [heatmapMode, setHeatmapMode] = useState<HeatmapMode>('off');
+  const [hoveredStationId, setHoveredStationId] = useState<string | null>(null);
+  const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
+  const [mousePos, setMousePos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [paused, setPaused] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [score, setScore] = useState(0);
@@ -30,6 +37,7 @@ export default function GameClient() {
   const [uploading, setUploading] = useState(false);
   const [uploadResult, setUploadResult] = useState<{ rank?: number; error?: string }>();
   const [loaded, setLoaded] = useState(false);
+  const [turnEndData, setTurnEndData] = useState<{ turnNumber: number; revenue: number; maintenance: number; profit: number } | null>(null);
 
   // Initialize game (handles React StrictMode double-mount)
   useEffect(() => {
@@ -93,6 +101,17 @@ export default function GameClient() {
         onActionResult: (ok, err) => {
           if (!ok) console.warn('[GC] action failed:', err);
         },
+        onStationHover: (stationId) => {
+          if (!destroyed) setHoveredStationId(stationId);
+        },
+        onStationClick: (stationId) => {
+          if (!destroyed) setSelectedStationId(stationId);
+        },
+        onTurnEnd: (turnNumber, revenue, maintenance, profit) => {
+          if (!destroyed) {
+            setTurnEndData({ turnNumber, revenue, maintenance, profit });
+          }
+        },
       });
       localGm = gm;
       gameRef.current = gm;
@@ -122,24 +141,77 @@ export default function GameClient() {
     };
   }, []);
 
+  // Track mouse position
+  useEffect(() => {
+    function handleMouseMove(e: MouseEvent) {
+      setMousePos({ x: e.clientX, y: e.clientY });
+    }
+    window.addEventListener('mousemove', handleMouseMove);
+    return () => window.removeEventListener('mousemove', handleMouseMove);
+  }, []);
+
+  // Disable right-click context menu
+  useEffect(() => {
+    function handleContextMenu(e: MouseEvent) {
+      e.preventDefault();
+    }
+    window.addEventListener('contextmenu', handleContextMenu);
+    return () => window.removeEventListener('contextmenu', handleContextMenu);
+  }, []);
+
   // Keyboard shortcuts
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      console.log('[GC] keydown |', e.key);
-      if (e.key === '1') handleBuildMode('select');
-      else if (e.key === '2') handleBuildMode('track');
-      else if (e.key === '3') handleBuildMode('station');
-      else if (e.key === '4') handleBuildMode('line');
-      else if (e.key === ' ') {
-        e.preventDefault();
-        if (paused) handleResume();
-        else handlePause();
+      // Ignore keyboard shortcuts when user is typing in an input field
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+        return;
       }
-      else if (e.key === 'Escape') setSettingsOpen((o) => !o);
+
+      console.log('[GC] keydown |', e.key);
+      if (e.key === '1') {
+        setBuildMode('move');
+        gameRef.current?.setBuildMode('move');
+      } else if (e.key === '2') {
+        setBuildMode('track');
+        gameRef.current?.setBuildMode('track');
+      } else if (e.key === '3') {
+        setBuildMode('station');
+        gameRef.current?.setBuildMode('station');
+      } else if (e.key === '4') {
+        setBuildMode('line');
+        gameRef.current?.setBuildMode('line');
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        if (paused) {
+          setPaused(false);
+          gameRef.current?.start();
+        } else {
+          setPaused(true);
+          gameRef.current?.pause();
+        }
+      } else if (e.key === 'Escape') {
+        // Close station detail panel if open
+        if (selectedStationId) {
+          setSelectedStationId(null);
+        }
+        // Cancel line creation if in line mode
+        else if (buildMode === 'line') {
+          gameRef.current?.clearSelectedStations();
+          setBuildMode('move');
+          gameRef.current?.setBuildMode('move');
+        } else if (buildMode !== 'move') {
+          // Return to move mode
+          setBuildMode('move');
+          gameRef.current?.setBuildMode('move');
+        } else {
+          setSettingsOpen((o) => !o);
+        }
+      }
     }
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [paused]);
+  }, [paused, buildMode, selectedStationId]);
 
   const handleBuildMode = useCallback((mode: BuildMode) => {
     setBuildMode(mode);
@@ -160,6 +232,22 @@ export default function GameClient() {
     setHeatmapMode(mode);
     gameRef.current?.setHeatmapMode(mode);
   }, []);
+
+  const handleCreateLine = useCallback((stationIds: string[], name: string, color: string) => {
+    gameRef.current?.executeAction({
+      type: 'CREATE_LINE',
+      stationIds,
+      name,
+      color,
+    });
+    gameRef.current?.clearSelectedStations();
+    handleBuildMode('move'); // Exit line mode after creation
+  }, [handleBuildMode]);
+
+  const handleCancelLineCreation = useCallback(() => {
+    gameRef.current?.clearSelectedStations();
+    handleBuildMode('move');
+  }, [handleBuildMode]);
 
   const handleUpload = useCallback(async () => {
     const gm = gameRef.current;
@@ -212,25 +300,30 @@ export default function GameClient() {
         </div>
       )}
 
-      {loaded && state && (
+      {loaded && state && gameRef.current && (
         <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-          <GameHud state={state} paused={paused} onPause={handlePause} onResume={handleResume} />
+          <GameHud state={state} ruleset={gameRef.current.getRuleset()} paused={paused} onPause={handlePause} onResume={handleResume} />
           <BuildPanel currentMode={buildMode} onModeChange={handleBuildMode} funds={state.economy.funds} />
           <HeatmapToggle mode={heatmapMode} onChange={handleHeatmapChange} />
-          <LineManager
-            state={state}
-            onCreateLine={(sIds, name, color) => {
-              gameRef.current?.executeAction({
-                type: 'CREATE_LINE', stationIds: sIds, name, color,
-              });
-            }}
-            onAddTrain={(lineId, tier) => {
-              gameRef.current?.executeAction({ type: 'ADD_TRAIN', lineId, tier });
-            }}
-            onRemoveTrain={(lineId) => {
-              gameRef.current?.executeAction({ type: 'REMOVE_TRAIN', lineId });
-            }}
-          />
+
+          {/* Line Manager (hidden when in line creation mode) */}
+          {buildMode !== 'line' && (
+            <LineManager
+              state={state}
+              ruleset={gameRef.current.getRuleset()}
+              onCreateLine={(sIds, name, color) => {
+                gameRef.current?.executeAction({
+                  type: 'CREATE_LINE', stationIds: sIds, name, color,
+                });
+              }}
+              onAddTrain={(lineId, tier) => {
+                gameRef.current?.executeAction({ type: 'ADD_TRAIN', lineId, tier });
+              }}
+              onRemoveTrain={(lineId) => {
+                gameRef.current?.executeAction({ type: 'REMOVE_TRAIN', lineId });
+              }}
+            />
+          )}
           <ActionGuide
             state={state}
             buildMode={buildMode}
@@ -241,6 +334,44 @@ export default function GameClient() {
             totalPassengers={state.totalProcessedPassengers}
             maxPassengerRecord={state.economy.maxConsecutiveSurplus * 100}
           />
+
+          {/* Turn End Notification */}
+          <TurnEndNotification
+            data={turnEndData}
+            onDismiss={() => setTurnEndData(null)}
+          />
+
+          {/* Station Tooltip (shown when hovering over a station in move mode, but not when detail panel is open) */}
+          {buildMode === 'move' && hoveredStationId && !selectedStationId && (
+            <StationTooltip stationId={hoveredStationId} state={state} mouseX={mousePos.x} mouseY={mousePos.y} />
+          )}
+
+          {/* Station Detail Panel (shown when a station is clicked in move mode) */}
+          {selectedStationId && (
+            <StationDetailPanel
+              stationId={selectedStationId}
+              state={state}
+              onClose={() => setSelectedStationId(null)}
+              onRename={(id, newName) => {
+                gameRef.current?.executeAction({
+                  type: 'RENAME_STATION',
+                  stationId: id,
+                  newName,
+                });
+              }}
+            />
+          )}
+
+          {/* Line Creator Panel (shown when in line mode) */}
+          {buildMode === 'line' && (
+            <LineCreatorPanel
+              state={state}
+              ruleset={gameRef.current.getRuleset()}
+              selectedStationIds={gameRef.current.getSelectedStations()}
+              onCreateLine={handleCreateLine}
+              onCancel={handleCancelLineCreation}
+            />
+          )}
         </div>
       )}
 

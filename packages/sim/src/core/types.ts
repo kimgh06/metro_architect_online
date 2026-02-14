@@ -118,6 +118,7 @@ export type PlayerAction =
   | { type: 'BUILD_STATION'; pos: GridPos }
   | { type: 'REMOVE_TRACK'; trackId: string }
   | { type: 'REMOVE_STATION'; stationId: string }
+  | { type: 'RENAME_STATION'; stationId: string; newName: string }
   | { type: 'CREATE_LINE'; stationIds: string[]; name: string; color: string }
   | { type: 'MODIFY_LINE'; lineId: string; stationIds: string[] }
   | { type: 'ADD_TRAIN'; lineId: string; tier: TrainTier }
@@ -192,7 +193,8 @@ export interface Ruleset {
     congestionPenalty: number;
   };
   ticksPerTurn: number;
-  maxTicks: number;
+  maxTurns: number; // game ends after this many turns
+  maxTicks: number; // DEPRECATED: Use maxTurns instead (calculated as maxTurns * ticksPerTurn)
   heatmapUpdateInterval: number;
 }
 

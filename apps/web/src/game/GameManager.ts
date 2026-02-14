@@ -12,12 +12,15 @@ import { TrackManager } from '@metro/sim';
 import { GameRenderer } from './renderer/GameRenderer';
 import { InputRecorder } from './InputRecorder';
 
-export type BuildMode = 'track' | 'station' | 'select' | 'line';
+export type BuildMode = 'track' | 'station' | 'move' | 'line';
 
 export interface GameCallbacks {
   onStateUpdate: (state: SimulationState) => void;
   onGameOver: (state: SimulationState, score: number) => void;
   onActionResult: (success: boolean, error?: string) => void;
+  onStationHover?: (stationId: string | null) => void;
+  onStationClick?: (stationId: string) => void;
+  onTurnEnd?: (turnNumber: number, revenue: number, maintenance: number, profit: number) => void;
 }
 
 export class GameManager {
@@ -30,8 +33,9 @@ export class GameManager {
 
   private running = false;
   private tickInterval: ReturnType<typeof setInterval> | null = null;
-  private buildMode: BuildMode = 'select';
+  private buildMode: BuildMode = 'move';
   private trackStart: GridPos | null = null;
+  private selectedStations: string[] = []; // For line creation
 
   private seed: number;
   private hmacToken: string;
@@ -78,6 +82,13 @@ export class GameManager {
     this.setupInputHandlers();
     console.log('[GM] input handlers registered');
     this.renderer.render(this.state);
+
+    // Initialize camera based on initial build mode
+    if (this.buildMode === 'move') {
+      this.renderer.enableCamera();
+      console.log('[GM] initial camera enabled for move mode');
+    }
+
     console.log('[GM] initRenderer complete');
   }
 
@@ -85,8 +96,23 @@ export class GameManager {
     const stage = this.renderer.app.stage;
 
     stage.on('pointerdown', (e) => {
-      console.log('[GM] pointerdown | screen:', e.globalX.toFixed(0), e.globalY.toFixed(0), '| mode:', this.buildMode);
       const pos = this.renderer.screenToGrid(e.globalX, e.globalY);
+
+      // Station click detection in move mode (when camera is enabled)
+      if (this.renderer.isCameraEnabled() && pos && this.callbacks.onStationClick) {
+        const station = Object.values(this.state.stations).find(
+          (s) => s.pos.x === pos.x && s.pos.y === pos.y
+        );
+        if (station) {
+          this.callbacks.onStationClick(station.id);
+          return; // Don't process as camera pan
+        }
+      }
+
+      // Skip build input if camera is enabled
+      if (this.renderer.isCameraEnabled()) return;
+
+      console.log('[GM] pointerdown | screen:', e.globalX.toFixed(0), e.globalY.toFixed(0), '| mode:', this.buildMode);
       if (!pos) {
         console.log('[GM] pointerdown | outside grid bounds');
         return;
@@ -110,11 +136,47 @@ export class GameManager {
       } else if (this.buildMode === 'station') {
         console.log('[GM] build station at:', pos.x, pos.y);
         this.executeAction({ type: 'BUILD_STATION', pos });
+      } else if (this.buildMode === 'line') {
+        // Find station at this position
+        const station = Object.values(this.state.stations).find(
+          (s) => s.pos.x === pos.x && s.pos.y === pos.y
+        );
+        if (station) {
+          // Toggle selection
+          const idx = this.selectedStations.indexOf(station.id);
+          if (idx >= 0) {
+            this.selectedStations.splice(idx, 1);
+            console.log('[GM] station deselected:', station.name, '| remaining:', this.selectedStations.length);
+          } else {
+            this.selectedStations.push(station.id);
+            console.log('[GM] station selected:', station.name, '| total:', this.selectedStations.length);
+          }
+          this.updateLinePreview();
+        }
       }
     });
 
     let moveLogCounter = 0;
+    let lastHoveredStation: string | null = null;
+
     stage.on('pointermove', (e) => {
+      const pos = this.renderer.screenToGrid(e.globalX, e.globalY);
+
+      // Station hover detection (works in all modes)
+      if (pos && this.callbacks.onStationHover) {
+        const station = Object.values(this.state.stations).find(
+          (s) => s.pos.x === pos.x && s.pos.y === pos.y
+        );
+        const hoveredId = station?.id || null;
+        if (hoveredId !== lastHoveredStation) {
+          lastHoveredStation = hoveredId;
+          this.callbacks.onStationHover(hoveredId);
+        }
+      }
+
+      // Skip build preview if camera is enabled
+      if (this.renderer.isCameraEnabled()) return;
+
       if (this.buildMode === 'track' && this.trackStart) {
         const pos = this.renderer.screenToGrid(e.globalX, e.globalY);
         if (pos) {
@@ -145,9 +207,9 @@ export class GameManager {
       console.log('[GM] start() called but already running');
       return;
     }
-    console.log('[GM] start() | tick loop begins (200ms interval)');
+    console.log('[GM] start() | tick loop begins (100ms interval)');
     this.running = true;
-    this.tickInterval = setInterval(() => this.tick(), 200);
+    this.tickInterval = setInterval(() => this.tick(), 100);
   }
 
   /** Pause the game */
@@ -169,8 +231,26 @@ export class GameManager {
       return;
     }
 
+    // Detect turn changes
+    const tickBefore = this.state.tick;
+    const turnBefore = Math.floor(tickBefore / this.ruleset.ticksPerTurn);
+
     const input = this.inputRecorder.flushTick(this.state.tick);
     this.gameLoop.processTick(this.state, input);
+
+    const tickAfter = this.state.tick;
+    const turnAfter = Math.floor(tickAfter / this.ruleset.ticksPerTurn);
+
+    // If turn changed, notify UI
+    if (turnAfter > turnBefore && this.callbacks.onTurnEnd) {
+      this.callbacks.onTurnEnd(
+        turnAfter,
+        this.state.economy.revenue,
+        this.state.economy.maintenance,
+        this.state.economy.profit,
+      );
+    }
+
     this.renderer.render(this.state);
     this.callbacks.onStateUpdate(this.state);
   }
@@ -201,9 +281,12 @@ export class GameManager {
       case 'BUILD_STATION':
         if (funds < this.ruleset.economy.stationCost) return 'Insufficient funds for station';
         break;
-      case 'ADD_TRAIN':
-        if (funds < this.ruleset.economy.trainCost) return 'Insufficient funds for train';
+      case 'ADD_TRAIN': {
+        const tierConfig = this.ruleset.train.tiers[action.tier];
+        const cost = tierConfig ? tierConfig.cost : this.ruleset.economy.trainCost;
+        if (funds < cost) return 'Insufficient funds for train';
         break;
+      }
     }
     return null;
   }
@@ -213,6 +296,39 @@ export class GameManager {
     console.log('[GM] setBuildMode |', mode);
     this.buildMode = mode;
     this.trackStart = null;
+    this.selectedStations = [];
+    this.renderer.ghost.clear();
+
+    // Enable camera only in move mode
+    if (mode === 'move') {
+      this.renderer.enableCamera();
+    } else {
+      this.renderer.disableCamera();
+    }
+  }
+
+  /** Update line preview ghost */
+  private updateLinePreview(): void {
+    if (this.buildMode !== 'line') {
+      this.renderer.ghost.clear();
+      return;
+    }
+
+    const stations = this.selectedStations
+      .map((id) => this.state.stations[id])
+      .filter((s) => s !== undefined);
+
+    this.renderer.ghost.showLinePreview(stations);
+  }
+
+  /** Get selected stations for line creation */
+  getSelectedStations(): string[] {
+    return [...this.selectedStations];
+  }
+
+  /** Clear selected stations */
+  clearSelectedStations(): void {
+    this.selectedStations = [];
     this.renderer.ghost.clear();
   }
 
@@ -241,9 +357,36 @@ export class GameManager {
     return this.hmacToken;
   }
 
+  /** Get ruleset (read-only access) */
+  getRuleset(): Ruleset {
+    return this.ruleset;
+  }
+
   /** Set heatmap mode */
   setHeatmapMode(mode: 'demand' | 'congestion' | 'off'): void {
     this.renderer.heatmap.setMode(mode);
+  }
+
+  /** Toggle camera controls */
+  setCameraEnabled(enabled: boolean): void {
+    if (enabled) {
+      this.renderer.enableCamera();
+      // Clear any active build state when enabling camera
+      this.trackStart = null;
+      this.renderer.ghost.clear();
+    } else {
+      this.renderer.disableCamera();
+    }
+  }
+
+  /** Check if camera is enabled */
+  isCameraEnabled(): boolean {
+    return this.renderer.isCameraEnabled();
+  }
+
+  /** Reset camera to default position and zoom */
+  resetCamera(): void {
+    this.renderer.resetCamera();
   }
 
   /** Destroy and clean up */

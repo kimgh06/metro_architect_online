@@ -60,4 +60,24 @@ export class StationManager {
     delete state.stations[stationId];
     return { success: true };
   }
+
+  /** Rename a station */
+  static rename(state: SimulationState, stationId: string, newName: string): ActionResult {
+    const station = state.stations[stationId];
+    if (!station) {
+      return { success: false, error: 'Station not found' };
+    }
+
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      return { success: false, error: 'Station name cannot be empty' };
+    }
+
+    if (trimmed.length > 30) {
+      return { success: false, error: 'Station name too long (max 30 characters)' };
+    }
+
+    station.name = trimmed;
+    return { success: true };
+  }
 }

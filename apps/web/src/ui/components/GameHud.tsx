@@ -1,23 +1,26 @@
 'use client';
 
-import type { SimulationState } from '@metro/sim';
+import type { SimulationState, Ruleset } from '@metro/sim';
 
 interface GameHudProps {
   state: SimulationState | null;
+  ruleset: Ruleset;
   paused: boolean;
   onPause: () => void;
   onResume: () => void;
 }
 
-export function GameHud({ state, paused, onPause, onResume }: GameHudProps) {
+export function GameHud({ state, ruleset, paused, onPause, onResume }: GameHudProps) {
   if (!state) return null;
 
   const trust = state.trust;
   const trustPct = Math.trunc(trust / 10);
   const trustColor = trust >= 500 ? '#4ecdc4' : trust >= 300 ? '#f0a500' : '#ff3366';
-  const turn = Math.trunc(state.tick / 50);
-  const maxTurns = Math.trunc(5000 / 50);
-  const timePct = Math.trunc((state.tick / 5000) * 100);
+  const turn = Math.trunc(state.tick / ruleset.ticksPerTurn);
+  const maxTurns = ruleset.maxTurns;
+  const timePct = Math.trunc((turn / maxTurns) * 100);
+  const tickInTurn = state.tick % ruleset.ticksPerTurn;
+  const turnProgressPct = Math.trunc((tickInTurn / ruleset.ticksPerTurn) * 100);
   const profit = state.economy.profit;
   const profitColor = profit >= 0 ? '#4ecdc4' : '#ff3366';
   const stationCount = Object.keys(state.stations).length;
@@ -68,7 +71,7 @@ export function GameHud({ state, paused, onPause, onResume }: GameHudProps) {
           </div>
         </div>
 
-        {/* Time bar */}
+        {/* Time bar (total game progress) */}
         <div style={{ marginBottom: '6px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
             <span style={{ color: '#586e75', fontSize: '0.7rem' }}>TURN</span>
@@ -80,6 +83,22 @@ export function GameHud({ state, paused, onPause, onResume }: GameHudProps) {
             <div style={{
               width: `${timePct}%`, height: '100%', background: '#586e75',
               borderRadius: '2px', transition: 'width 0.3s',
+            }} />
+          </div>
+        </div>
+
+        {/* Turn progress bar (progress within current turn) */}
+        <div style={{ marginBottom: '6px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
+            <span style={{ color: '#586e75', fontSize: '0.65rem' }}>TURN PROGRESS</span>
+            <span style={{ color: '#4ecdc4', fontSize: '0.7rem' }}>{tickInTurn}/{ruleset.ticksPerTurn}</span>
+          </div>
+          <div style={{
+            width: '100%', height: '6px', background: '#1a2332', borderRadius: '3px',
+          }}>
+            <div style={{
+              width: `${turnProgressPct}%`, height: '100%', background: '#4ecdc4',
+              borderRadius: '3px', transition: 'width 0.1s linear',
             }} />
           </div>
         </div>

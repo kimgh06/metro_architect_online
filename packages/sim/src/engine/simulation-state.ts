@@ -51,23 +51,30 @@ export function migrateState(state: SimulationState, ruleset: Ruleset): Simulati
 
   // Migration: 1.0.0 -> 1.1.0 (acceleration system + train tiers)
   if (state.rulesetVersion === '1.0.0' && ruleset.version === '1.1.0') {
-    // Migrate trains: add acceleration properties, default to 'local' tier
+    // Migrate trains: add acceleration properties ONLY if they don't exist
     for (const train of Object.values(state.trains)) {
-      const localConfig = ruleset.train.tiers.local;
-      (train as any).tier = 'local';
-      (train as any).currentSpeed = localConfig.maxSpeed; // Start at cruising speed
-      (train as any).maxSpeed = localConfig.maxSpeed;
-      (train as any).acceleration = localConfig.acceleration;
-      (train as any).deceleration = localConfig.deceleration;
-      (train as any).dwellTicksRemaining = 0;
-      // Update capacity to match local tier
-      train.capacity = localConfig.capacity;
+      // Only migrate if tier doesn't exist (old train format)
+      if (!(train as any).tier) {
+        const localConfig = ruleset.train.tiers.local;
+        (train as any).tier = 'local';
+        (train as any).currentSpeed = localConfig.maxSpeed; // Start at cruising speed
+        (train as any).maxSpeed = localConfig.maxSpeed;
+        (train as any).acceleration = localConfig.acceleration;
+        (train as any).deceleration = localConfig.deceleration;
+        (train as any).dwellTicksRemaining = 0;
+        // Update capacity to match local tier
+        train.capacity = localConfig.capacity;
+      }
     }
 
-    // Migrate lines: add per-line metrics
+    // Migrate lines: add per-line metrics ONLY if they don't exist
     for (const line of Object.values(state.lines)) {
-      (line as any).turnProcessedPassengers = 0;
-      (line as any).turnRevenue = 0;
+      if (!(line as any).turnProcessedPassengers) {
+        (line as any).turnProcessedPassengers = 0;
+      }
+      if (!(line as any).turnRevenue) {
+        (line as any).turnRevenue = 0;
+      }
     }
 
     state.rulesetVersion = '1.1.0';

@@ -1,4 +1,5 @@
 import type { SimulationState, Ruleset, ActionResult } from '../core/types';
+import { TrackManager } from './track';
 
 export class LineManager {
   /** Create a new line connecting stations */
@@ -20,16 +21,64 @@ export class LineManager {
       }
     }
 
-    // Find tracks connecting consecutive stations
+    // Calculate total cost for missing tracks
+    let totalTrackCost = 0;
+
+    for (let i = 0; i < stationIds.length - 1; i++) {
+      const sid1 = stationIds[i];
+      const sid2 = stationIds[i + 1];
+      if (!sid1 || !sid2) continue;
+
+      const s1 = state.stations[sid1];
+      const s2 = state.stations[sid2];
+      if (!s1 || !s2) continue;
+
+      const existingTrack = LineManager.findTrackBetween(state, s1.pos, s2.pos);
+
+      if (!existingTrack) {
+        // Track doesn't exist - calculate cost for auto-build
+        const cost = TrackManager.calculateCost(s1.pos, s2.pos, ruleset);
+        totalTrackCost += cost;
+      }
+    }
+
+    // Check if we have enough funds for missing tracks
+    if (totalTrackCost > 0 && state.economy.funds < totalTrackCost) {
+      return {
+        success: false,
+        error: `Insufficient funds for tracks. Need $${totalTrackCost.toLocaleString()}, have $${state.economy.funds.toLocaleString()}`
+      };
+    }
+
+    // Build missing tracks and collect all track IDs
     const trackIds: string[] = [];
     for (let i = 0; i < stationIds.length - 1; i++) {
-      const s1 = state.stations[stationIds[i]];
-      const s2 = state.stations[stationIds[i + 1]];
-      const track = LineManager.findTrackBetween(state, s1.pos, s2.pos);
-      if (!track) {
-        return { success: false, error: `No track between ${s1.name} and ${s2.name}` };
+      const sid1 = stationIds[i];
+      const sid2 = stationIds[i + 1];
+      if (!sid1 || !sid2) continue;
+
+      const s1 = state.stations[sid1];
+      const s2 = state.stations[sid2];
+      if (!s1 || !s2) continue;
+
+      let trackId = LineManager.findTrackBetween(state, s1.pos, s2.pos);
+
+      if (!trackId) {
+        // Build the track
+        const result = TrackManager.build(state, s1.pos, s2.pos, ruleset);
+        if (!result.success) {
+          return { success: false, error: `Failed to auto-build track between ${s1.name} and ${s2.name}: ${result.error}` };
+        }
+
+        // Find the newly created track
+        trackId = LineManager.findTrackBetween(state, s1.pos, s2.pos);
+        if (!trackId) {
+          // This should not happen if build succeeded
+          return { success: false, error: `Internal error: Track was built but could not be found` };
+        }
       }
-      trackIds.push(track);
+
+      trackIds.push(trackId);
     }
 
     const id = `line_${state.nextLineId}`;
@@ -61,8 +110,16 @@ export class LineManager {
 
     const trackIds: string[] = [];
     for (let i = 0; i < stationIds.length - 1; i++) {
-      const s1 = state.stations[stationIds[i]];
-      const s2 = state.stations[stationIds[i + 1]];
+      const sid1 = stationIds[i];
+      const sid2 = stationIds[i + 1];
+      if (!sid1 || !sid2) continue;
+
+      const s1 = state.stations[sid1];
+      const s2 = state.stations[sid2];
+      if (!s1 || !s2) {
+        return { success: false, error: `Station ${sid1 || sid2} not found` };
+      }
+
       const track = LineManager.findTrackBetween(state, s1.pos, s2.pos);
       if (!track) {
         return { success: false, error: `No track between stations` };

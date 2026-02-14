@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import type { SimulationState, TrainTier } from '@metro/sim';
+import type { SimulationState, TrainTier, Ruleset } from '@metro/sim';
 
 interface LineManagerProps {
   state: SimulationState;
+  ruleset: Ruleset;
   onCreateLine: (stationIds: string[], name: string, color: string) => void;
   onAddTrain: (lineId: string, tier: TrainTier) => void;
   onRemoveTrain: (lineId: string) => void;
@@ -12,13 +13,20 @@ interface LineManagerProps {
 
 const LINE_COLORS = ['#4ecdc4', '#ff6b6b', '#ffe66d', '#a78bfa', '#f472b6', '#34d399'];
 
-const TIER_CONFIG = {
-  local: { label: 'Local', cost: 25000, capacity: 120, speed: 60, color: '#ffe66d' },
-  express: { label: 'Express', cost: 45000, capacity: 80, speed: 120, color: '#ff6b6b' },
-  bullet: { label: 'Bullet', cost: 80000, capacity: 60, speed: 200, color: '#a78bfa' },
+// Tier colors match the renderer theme
+const TIER_COLORS: Record<TrainTier, string> = {
+  local: '#ffe66d',
+  express: '#ff6b6b',
+  bullet: '#a78bfa',
 };
 
-export function LineManager({ state, onCreateLine, onAddTrain, onRemoveTrain }: LineManagerProps) {
+const TIER_LABELS: Record<TrainTier, string> = {
+  local: 'Local',
+  express: 'Express',
+  bullet: 'Bullet',
+};
+
+export function LineManager({ state, ruleset, onCreateLine, onAddTrain, onRemoveTrain }: LineManagerProps) {
   const lines = Object.values(state.lines);
   const stations = Object.values(state.stations);
   const trains = Object.values(state.trains);
@@ -31,7 +39,8 @@ export function LineManager({ state, onCreateLine, onAddTrain, onRemoveTrain }: 
   };
 
   const canAffordTier = (tier: TrainTier) => {
-    return state.economy.funds >= TIER_CONFIG[tier].cost;
+    const tierConfig = ruleset.train.tiers[tier];
+    return tierConfig ? state.economy.funds >= tierConfig.cost : false;
   };
 
   return (
@@ -94,8 +103,10 @@ export function LineManager({ state, onCreateLine, onAddTrain, onRemoveTrain }: 
               <div style={{ marginBottom: '6px', fontSize: '0.7rem' }}>
                 {lineTrains.map((train, idx) => {
                   const tier = train.tier || 'local';
-                  const tierLabel = TIER_CONFIG[tier].label;
-                  const tierColor = TIER_CONFIG[tier].color;
+                  const tierConfig = ruleset.train.tiers[tier];
+                  const tierLabel = TIER_LABELS[tier];
+                  const tierColor = TIER_COLORS[tier];
+
                   return (
                     <div key={train.id} style={{
                       display: 'flex', justifyContent: 'space-between', alignItems: 'center',
@@ -104,7 +115,7 @@ export function LineManager({ state, onCreateLine, onAddTrain, onRemoveTrain }: 
                     }}>
                       <span style={{ color: tierColor }}>● {tierLabel} #{idx + 1}</span>
                       <span style={{ color: '#586e75' }}>
-                        {train.passengers}/{train.capacity}
+                        {train.passengers}/{tierConfig ? tierConfig.capacity : train.capacity}
                       </span>
                     </div>
                   );
@@ -157,8 +168,11 @@ export function LineManager({ state, onCreateLine, onAddTrain, onRemoveTrain }: 
                   Select Train Tier:
                 </div>
                 {(['local', 'express', 'bullet'] as TrainTier[]).map((tier) => {
-                  const config = TIER_CONFIG[tier];
+                  const config = ruleset.train.tiers[tier];
+                  if (!config) return null;
                   const canAfford = canAffordTier(tier);
+                  const tierColor = TIER_COLORS[tier];
+                  const tierLabel = TIER_LABELS[tier];
                   return (
                     <button
                       key={tier}
@@ -168,18 +182,18 @@ export function LineManager({ state, onCreateLine, onAddTrain, onRemoveTrain }: 
                         ...tierBtn,
                         opacity: canAfford ? 1 : 0.4,
                         cursor: canAfford ? 'pointer' : 'not-allowed',
-                        borderColor: config.color,
+                        borderColor: tierColor,
                       }}
-                      title={`Speed: ${config.speed} | Cap: ${config.capacity}`}
+                      title={`Speed: ${config.maxSpeed} | Cap: ${config.capacity}`}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                        <span style={{ color: config.color }}>{config.label}</span>
+                        <span style={{ color: tierColor }}>{tierLabel}</span>
                         <span style={{ color: canAfford ? '#e6edf3' : '#ff3366' }}>
                           ${(config.cost / 1000).toFixed(0)}k
                         </span>
                       </div>
                       <div style={{ fontSize: '0.6rem', color: '#586e75', marginTop: '2px' }}>
-                        {config.speed}spd • {config.capacity}cap
+                        {config.maxSpeed}spd • {config.capacity}cap
                       </div>
                     </button>
                   );
@@ -190,24 +204,14 @@ export function LineManager({ state, onCreateLine, onAddTrain, onRemoveTrain }: 
         );
       })}
 
-      {/* Create line button */}
-      {hasEnoughStations && (
-        <button
-          onClick={() => {
-            const sIds = stations.slice(0, 2).map((s) => s.id);
-            const colorIdx = lines.length % LINE_COLORS.length;
-            onCreateLine(sIds, `Line ${lines.length + 1}`, LINE_COLORS[colorIdx]);
-          }}
-          style={{
-            background: '#1a2332', color: '#4ecdc4',
-            border: '1px dashed #4ecdc4',
-            padding: '8px', fontFamily: 'monospace', fontSize: '0.8rem',
-            cursor: 'pointer', width: '100%', borderRadius: '4px',
-            transition: 'background 0.15s',
-          }}
-        >
-          + NEW LINE
-        </button>
+      {/* Hint text */}
+      {hasEnoughStations && lines.length === 0 && (
+        <div style={{
+          color: '#586e75', fontSize: '0.7rem', textAlign: 'center',
+          padding: '8px', fontStyle: 'italic',
+        }}>
+          Press '4' or click LINE button to create a line
+        </div>
       )}
     </div>
   );
