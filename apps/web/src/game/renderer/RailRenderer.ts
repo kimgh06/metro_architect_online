@@ -96,9 +96,10 @@ export class RailRenderer {
       const cx = (actualFrom.pos.x + (actualTo.pos.x - actualFrom.pos.x) * t) * CELL_SIZE + CELL_SIZE / 2;
       const cy = (actualFrom.pos.y + (actualTo.pos.y - actualFrom.pos.y) * t) * CELL_SIZE + CELL_SIZE / 2;
 
-      // Tier-based rendering
-      const tierColor = THEME.tierColors[train.tier];
-      const trainSize = train.tier === 'bullet' ? 5 : train.tier === 'express' ? 4.5 : 4;
+      // Tier-based rendering (fallback to 'local' for backward compatibility)
+      const tier = train.tier || 'local';
+      const tierColor = THEME.tierColors[tier];
+      const trainSize = tier === 'bullet' ? 5 : tier === 'express' ? 4.5 : 4;
       const speedRatio = train.maxSpeed > 0 ? train.currentSpeed / train.maxSpeed : 0;
       const glowAlpha = 0.2 + speedRatio * 0.3;
 

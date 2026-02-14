@@ -13,7 +13,8 @@ export class EconomyManager {
     // Calculate tier-specific train maintenance
     let trainMaintenance = 0;
     for (const train of Object.values(state.trains)) {
-      const tierConfig = ruleset.train.tiers[train.tier];
+      const tier = train.tier || 'local';
+      const tierConfig = ruleset.train.tiers[tier];
       trainMaintenance += tierConfig.maintenance;
     }
 
@@ -47,7 +48,8 @@ export class EconomyManager {
     // Calculate tier-specific train maintenance
     let trainMaintenance = 0;
     for (const train of Object.values(state.trains)) {
-      const tierConfig = ruleset.train.tiers[train.tier];
+      const tier = train.tier || 'local';
+      const tierConfig = ruleset.train.tiers[tier];
       trainMaintenance += tierConfig.maintenance;
     }
 

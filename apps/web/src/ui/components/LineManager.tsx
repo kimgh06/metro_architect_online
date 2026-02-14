@@ -93,8 +93,9 @@ export function LineManager({ state, onCreateLine, onAddTrain, onRemoveTrain }: 
             {lineTrains.length > 0 && (
               <div style={{ marginBottom: '6px', fontSize: '0.7rem' }}>
                 {lineTrains.map((train, idx) => {
-                  const tierLabel = TIER_CONFIG[train.tier].label;
-                  const tierColor = TIER_CONFIG[train.tier].color;
+                  const tier = train.tier || 'local';
+                  const tierLabel = TIER_CONFIG[tier].label;
+                  const tierColor = TIER_CONFIG[tier].color;
                   return (
                     <div key={train.id} style={{
                       display: 'flex', justifyContent: 'space-between', alignItems: 'center',

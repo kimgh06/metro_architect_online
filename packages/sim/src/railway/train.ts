@@ -67,7 +67,8 @@ export class TrainManager {
       if (!line || line.stationIds.length < 2) continue;
 
       const maxSegments = line.stationIds.length - 1;
-      const tierConfig = ruleset.train.tiers[train.tier];
+      const tier = train.tier || 'local';
+      const tierConfig = ruleset.train.tiers[tier];
 
       // 1. Handle station dwell (passengers boarding/alighting)
       if (train.dwellTicksRemaining > 0) {
