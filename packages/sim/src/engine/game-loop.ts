@@ -6,6 +6,7 @@ import { EconomyManager } from '../economy/economy-manager';
 import { TrustManager } from '../economy/trust';
 import { DemandModel } from '../demand/demand-model';
 import { ODMatrix } from '../demand/od-matrix';
+import { migrateState } from './simulation-state';
 
 export class GameLoop {
   private rng: PRNG;
@@ -14,6 +15,10 @@ export class GameLoop {
 
   constructor(seed: number, ruleset: Ruleset, state: SimulationState) {
     console.log('[GL] constructor | seed:', seed, '| startTick:', state.tick);
+
+    // Migrate state if needed
+    migrateState(state, ruleset);
+
     // Initialize PRNG from seed + current tick for consistency
     this.rng = new PRNG(seed);
     this.ruleset = ruleset;

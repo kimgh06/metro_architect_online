@@ -96,13 +96,26 @@ export class RailRenderer {
       const cx = (actualFrom.pos.x + (actualTo.pos.x - actualFrom.pos.x) * t) * CELL_SIZE + CELL_SIZE / 2;
       const cy = (actualFrom.pos.y + (actualTo.pos.y - actualFrom.pos.y) * t) * CELL_SIZE + CELL_SIZE / 2;
 
-      // Train glow
-      this.trainGraphics.circle(cx, cy, THEME.trainSize + 2);
-      this.trainGraphics.fill({ color: THEME.train, alpha: 0.3 });
+      // Tier-based rendering
+      const tierColor = THEME.tierColors[train.tier];
+      const trainSize = train.tier === 'bullet' ? 5 : train.tier === 'express' ? 4.5 : 4;
+      const speedRatio = train.maxSpeed > 0 ? train.currentSpeed / train.maxSpeed : 0;
+      const glowAlpha = 0.2 + speedRatio * 0.3;
 
-      // Train body
-      this.trainGraphics.circle(cx, cy, THEME.trainSize);
-      this.trainGraphics.fill(THEME.train);
+      // Train glow (speed-based intensity)
+      this.trainGraphics.circle(cx, cy, trainSize * 1.5);
+      this.trainGraphics.fill({ color: tierColor, alpha: glowAlpha });
+
+      // Train body (tier color)
+      this.trainGraphics.circle(cx, cy, trainSize);
+      this.trainGraphics.fill({ color: tierColor, alpha: 1 });
+
+      // Passenger fill indicator (inner circle)
+      const fillRatio = train.capacity > 0 ? train.passengers / train.capacity : 0;
+      if (fillRatio > 0) {
+        this.trainGraphics.circle(cx, cy, trainSize * 0.6);
+        this.trainGraphics.fill({ color: 0xffffff, alpha: fillRatio * 0.8 });
+      }
     }
   }
 }

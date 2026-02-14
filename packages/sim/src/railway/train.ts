@@ -1,14 +1,16 @@
-import type { SimulationState, Ruleset, ActionResult, Train } from '../core/types';
+import type { SimulationState, Ruleset, ActionResult, Train, TrainTier } from '../core/types';
 
 export class TrainManager {
   /** Add a train to a line */
-  static addTrain(state: SimulationState, lineId: string, ruleset: Ruleset): ActionResult {
+  static addTrain(state: SimulationState, lineId: string, tier: TrainTier, ruleset: Ruleset): ActionResult {
     const line = state.lines[lineId];
     if (!line) return { success: false, error: 'Line not found' };
     if (line.stationIds.length < 2) return { success: false, error: 'Line has no route' };
 
-    const cost = ruleset.economy.trainCost;
-    if (state.economy.funds < cost) {
+    const tierConfig = ruleset.train.tiers[tier];
+    if (!tierConfig) return { success: false, error: 'Invalid train tier' };
+
+    if (state.economy.funds < tierConfig.cost) {
       return { success: false, error: 'Insufficient funds' };
     }
 
@@ -18,15 +20,21 @@ export class TrainManager {
     state.trains[id] = {
       id,
       lineId,
+      tier,
       currentSegmentIndex: 0,
       progress: 0,
       direction: 1,
       passengers: 0,
-      capacity: ruleset.train.defaultCapacity,
+      capacity: tierConfig.capacity,
+      currentSpeed: 0,
+      maxSpeed: tierConfig.maxSpeed,
+      acceleration: tierConfig.acceleration,
+      deceleration: tierConfig.deceleration,
+      dwellTicksRemaining: 0,
     };
 
     line.trainCount++;
-    state.economy.funds -= cost;
+    state.economy.funds -= tierConfig.cost;
 
     return { success: true };
   }
@@ -59,13 +67,37 @@ export class TrainManager {
       if (!line || line.stationIds.length < 2) continue;
 
       const maxSegments = line.stationIds.length - 1;
+      const tierConfig = ruleset.train.tiers[train.tier];
 
-      // Advance train along its segment
-      train.progress += ruleset.train.speedPerTick;
+      // 1. Handle station dwell (passengers boarding/alighting)
+      if (train.dwellTicksRemaining > 0) {
+        train.dwellTicksRemaining--;
+        continue; // Don't move while dwelling
+      }
 
-      // If train reached next station
+      // 2. Calculate distance to next station
+      const nextStationDist = 1000 - train.progress;
+
+      // 3. Determine acceleration state
+      // Braking distance = currentSpeed² / (2 * deceleration)
+      const brakingDist = Math.trunc((train.currentSpeed * train.currentSpeed) / (2 * tierConfig.deceleration));
+
+      if (nextStationDist <= brakingDist) {
+        // Decelerate for station approach
+        train.currentSpeed = Math.max(0, train.currentSpeed - tierConfig.deceleration);
+      } else if (train.currentSpeed < tierConfig.maxSpeed) {
+        // Accelerate to max speed
+        train.currentSpeed = Math.min(tierConfig.maxSpeed, train.currentSpeed + tierConfig.acceleration);
+      }
+      // else: cruise at max speed
+
+      // 4. Move train
+      train.progress += train.currentSpeed;
+
+      // 5. Station arrival
       if (train.progress >= 1000) {
         train.progress = 0;
+        train.currentSpeed = 0; // Stop at station
 
         // Get current destination station
         const nextIdx = train.direction === 1
@@ -76,9 +108,9 @@ export class TrainManager {
 
         if (station) {
           // Unload passengers whose destination is this station
-          // For simplicity, passengers destined for this station get off
           const unloaded = Math.trunc(train.passengers * 300 / 1000); // ~30% unload
           processed += unloaded;
+          line.turnProcessedPassengers += unloaded; // Track per-line
           train.passengers = Math.max(0, train.passengers - unloaded);
 
           // Board passengers
@@ -88,6 +120,13 @@ export class TrainManager {
           );
           train.passengers += available;
           station.waitingPassengers -= available;
+
+          // Calculate dwell time based on passenger activity
+          const totalPassengerActivity = unloaded + available;
+          train.dwellTicksRemaining = Math.max(
+            ruleset.train.minDwellTicks,
+            Math.ceil(totalPassengerActivity * ruleset.train.dwellTicksPerPassenger),
+          );
         }
 
         // Move to next segment

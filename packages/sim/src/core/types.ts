@@ -36,7 +36,12 @@ export interface Line {
   stationIds: string[]; // ordered stops
   trackIds: string[]; // tracks used
   trainCount: number;
+  // Per-line metrics (v1.1.0)
+  turnProcessedPassengers: number; // passengers alighted this turn
+  turnRevenue: number; // revenue from this line this turn
 }
+
+export type TrainTier = 'local' | 'express' | 'bullet';
 
 export interface Train {
   id: string;
@@ -46,6 +51,13 @@ export interface Train {
   direction: 1 | -1;
   passengers: number;
   capacity: number;
+  // Acceleration system (v1.1.0)
+  tier: TrainTier;
+  currentSpeed: number; // current velocity (0~maxSpeed, units/tick)
+  maxSpeed: number; // maximum speed for this tier (from ruleset)
+  acceleration: number; // acceleration rate (units/tick²)
+  deceleration: number; // deceleration rate (units/tick²)
+  dwellTicksRemaining: number; // ticks remaining at station (0 = moving)
 }
 
 // === Demand ===
@@ -108,7 +120,7 @@ export type PlayerAction =
   | { type: 'REMOVE_STATION'; stationId: string }
   | { type: 'CREATE_LINE'; stationIds: string[]; name: string; color: string }
   | { type: 'MODIFY_LINE'; lineId: string; stationIds: string[] }
-  | { type: 'ADD_TRAIN'; lineId: string }
+  | { type: 'ADD_TRAIN'; lineId: string; tier: TrainTier }
   | { type: 'REMOVE_TRAIN'; lineId: string };
 
 export interface TickInput {
@@ -156,9 +168,18 @@ export interface Ruleset {
     decayRate: number;
   };
   train: {
+    // DEPRECATED: Use tier-specific values instead
     defaultCapacity: number;
     speedPerTick: number;
     boardingTimePerPassenger: number;
+    // Train tiers (v1.1.0)
+    tiers: {
+      local: TrainTierConfig;
+      express: TrainTierConfig;
+      bullet: TrainTierConfig;
+    };
+    minDwellTicks: number; // minimum station dwell time
+    dwellTicksPerPassenger: number; // additional dwell per passenger activity
   };
   station: {
     defaultCapacity: number;
@@ -173,4 +194,13 @@ export interface Ruleset {
   ticksPerTurn: number;
   maxTicks: number;
   heatmapUpdateInterval: number;
+}
+
+export interface TrainTierConfig {
+  cost: number;
+  maintenance: number;
+  capacity: number;
+  maxSpeed: number;
+  acceleration: number;
+  deceleration: number;
 }

@@ -9,13 +9,19 @@ export class EconomyManager {
    */
   static processTurn(state: SimulationState, ruleset: Ruleset): void {
     const totalTrackLength = TrackManager.totalLength(state);
-    const totalTrains = TrainManager.totalTrains(state);
+
+    // Calculate tier-specific train maintenance
+    let trainMaintenance = 0;
+    for (const train of Object.values(state.trains)) {
+      const tierConfig = ruleset.train.tiers[train.tier];
+      trainMaintenance += tierConfig.maintenance;
+    }
 
     // Calculate revenue and maintenance
     const revenue = state.turnProcessedPassengers * ruleset.economy.farePerPassenger;
     const maintenance =
       Math.trunc((totalTrackLength * ruleset.economy.railMaintenancePerUnit) / 100) +
-      totalTrains * ruleset.economy.trainMaintenance;
+      trainMaintenance;
 
     const profit = revenue - maintenance;
 
@@ -24,6 +30,12 @@ export class EconomyManager {
     state.economy.profit = profit;
     state.economy.funds += profit;
 
+    // Update per-line revenue and reset turnProcessedPassengers
+    for (const line of Object.values(state.lines)) {
+      line.turnRevenue = line.turnProcessedPassengers * ruleset.economy.farePerPassenger;
+      line.turnProcessedPassengers = 0;
+    }
+
     // Reset turn passenger counter
     state.turnProcessedPassengers = 0;
   }
@@ -31,10 +43,17 @@ export class EconomyManager {
   /** Calculate estimated maintenance per turn (for UI preview) */
   static estimateMaintenance(state: SimulationState, ruleset: Ruleset): number {
     const totalTrackLength = TrackManager.totalLength(state);
-    const totalTrains = TrainManager.totalTrains(state);
+
+    // Calculate tier-specific train maintenance
+    let trainMaintenance = 0;
+    for (const train of Object.values(state.trains)) {
+      const tierConfig = ruleset.train.tiers[train.tier];
+      trainMaintenance += tierConfig.maintenance;
+    }
+
     return (
       Math.trunc((totalTrackLength * ruleset.economy.railMaintenancePerUnit) / 100) +
-      totalTrains * ruleset.economy.trainMaintenance
+      trainMaintenance
     );
   }
 }

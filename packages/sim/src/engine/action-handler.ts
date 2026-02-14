@@ -34,7 +34,7 @@ export class ActionHandler {
         result = LineManager.modify(state, action.lineId, action.stationIds);
         break;
       case 'ADD_TRAIN':
-        result = TrainManager.addTrain(state, action.lineId, ruleset);
+        result = TrainManager.addTrain(state, action.lineId, action.tier, ruleset);
         break;
       case 'REMOVE_TRAIN':
         result = TrainManager.removeTrain(state, action.lineId);

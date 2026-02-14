@@ -13,7 +13,7 @@ export const THEME = {
   station: 0xf7fff7,
   stationGlow: 0x4ecdc4,
   stationRadius: 6,
-  train: 0xffe66d,
+  train: 0xffe66d, // DEPRECATED: use tierColors instead
   trainSize: 4,
   hudBg: 0x0d1117,
   hudBgAlpha: 0.85,
@@ -30,6 +30,11 @@ export const THEME = {
     0x4ecdc4, 0xff6b6b, 0xffe66d, 0xa78bfa,
     0xf472b6, 0x34d399, 0xfbbf24, 0x60a5fa,
   ],
+  tierColors: {
+    local: 0xffe66d,   // Yellow
+    express: 0xff6b6b, // Red
+    bullet: 0xa78bfa,  // Purple
+  },
 } as const;
 
 export const CELL_SIZE = 36; // pixels per grid cell

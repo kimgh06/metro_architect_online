@@ -42,6 +42,8 @@ export class LineManager {
       stationIds,
       trackIds,
       trainCount: 0,
+      turnProcessedPassengers: 0,
+      turnRevenue: 0,
     };
 
     return { success: true };

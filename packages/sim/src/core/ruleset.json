@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "city": {
     "defaultWidth": 20,
     "defaultHeight": 20,
@@ -33,7 +33,35 @@
   "train": {
     "defaultCapacity": 100,
     "speedPerTick": 50,
-    "boardingTimePerPassenger": 1
+    "boardingTimePerPassenger": 1,
+    "tiers": {
+      "local": {
+        "cost": 25000,
+        "maintenance": 2000,
+        "capacity": 120,
+        "maxSpeed": 60,
+        "acceleration": 5,
+        "deceleration": 8
+      },
+      "express": {
+        "cost": 45000,
+        "maintenance": 3500,
+        "capacity": 80,
+        "maxSpeed": 120,
+        "acceleration": 10,
+        "deceleration": 12
+      },
+      "bullet": {
+        "cost": 80000,
+        "maintenance": 6000,
+        "capacity": 60,
+        "maxSpeed": 200,
+        "acceleration": 15,
+        "deceleration": 20
+      }
+    },
+    "minDwellTicks": 2,
+    "dwellTicksPerPassenger": 0.05
   },
   "station": {
     "defaultCapacity": 200,

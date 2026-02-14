@@ -40,3 +40,38 @@ export function createInitialState(seed: number, ruleset: Ruleset): SimulationSt
     nextTrainId: 0,
   };
 }
+
+/** Migrate simulation state to match current ruleset version */
+export function migrateState(state: SimulationState, ruleset: Ruleset): SimulationState {
+  if (state.rulesetVersion === ruleset.version) {
+    return state; // No migration needed
+  }
+
+  console.log(`[Migration] Upgrading state from ${state.rulesetVersion} to ${ruleset.version}`);
+
+  // Migration: 1.0.0 -> 1.1.0 (acceleration system + train tiers)
+  if (state.rulesetVersion === '1.0.0' && ruleset.version === '1.1.0') {
+    // Migrate trains: add acceleration properties, default to 'local' tier
+    for (const train of Object.values(state.trains)) {
+      const localConfig = ruleset.train.tiers.local;
+      (train as any).tier = 'local';
+      (train as any).currentSpeed = localConfig.maxSpeed; // Start at cruising speed
+      (train as any).maxSpeed = localConfig.maxSpeed;
+      (train as any).acceleration = localConfig.acceleration;
+      (train as any).deceleration = localConfig.deceleration;
+      (train as any).dwellTicksRemaining = 0;
+      // Update capacity to match local tier
+      train.capacity = localConfig.capacity;
+    }
+
+    // Migrate lines: add per-line metrics
+    for (const line of Object.values(state.lines)) {
+      (line as any).turnProcessedPassengers = 0;
+      (line as any).turnRevenue = 0;
+    }
+
+    state.rulesetVersion = '1.1.0';
+  }
+
+  return state;
+}

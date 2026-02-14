@@ -224,8 +224,8 @@ export default function GameClient() {
                 type: 'CREATE_LINE', stationIds: sIds, name, color,
               });
             }}
-            onAddTrain={(lineId) => {
-              gameRef.current?.executeAction({ type: 'ADD_TRAIN', lineId });
+            onAddTrain={(lineId, tier) => {
+              gameRef.current?.executeAction({ type: 'ADD_TRAIN', lineId, tier });
             }}
             onRemoveTrain={(lineId) => {
               gameRef.current?.executeAction({ type: 'REMOVE_TRAIN', lineId });
