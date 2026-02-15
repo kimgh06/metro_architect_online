@@ -1,8 +1,8 @@
 {
   "version": "1.1.0",
   "city": {
-    "defaultWidth": 20,
-    "defaultHeight": 20,
+    "defaultWidth": 3,
+    "defaultHeight": 3,
     "residentialRatio": 500,
     "commercialRatio": 300,
     "industrialRatio": 200
@@ -74,7 +74,6 @@
     "congestionPenalty": 300
   },
   "ticksPerTurn": 450,
-  "maxTurns": 25,
-  "maxTicks": 11250,
+  "maxTurns": 15,
   "heatmapUpdateInterval": 25
 }

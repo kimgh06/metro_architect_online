@@ -29,12 +29,25 @@ export class RailRenderer {
   }
 
   render(state: SimulationState): void {
-    this.renderTracks(state);
-    this.renderStations(state);
-    this.renderTrains(state);
+    // Calculate coordinate offset from city grid
+    let minX = 0, minY = 0;
+    if (state.city.length > 0) {
+      minX = Infinity;
+      minY = Infinity;
+      for (const row of state.city) {
+        for (const cell of row) {
+          minX = Math.min(minX, cell.pos.x);
+          minY = Math.min(minY, cell.pos.y);
+        }
+      }
+    }
+
+    this.renderTracks(state, minX, minY);
+    this.renderStations(state, minX, minY);
+    this.renderTrains(state, minX, minY);
   }
 
-  private renderTracks(state: SimulationState): void {
+  private renderTracks(state: SimulationState, offsetX: number, offsetY: number): void {
     this.trackGraphics.clear();
 
     // Build track -> line mapping for colored tracks
@@ -48,10 +61,10 @@ export class RailRenderer {
     }
 
     for (const track of Object.values(state.tracks)) {
-      const x1 = track.from.x * CELL_SIZE + CELL_SIZE / 2;
-      const y1 = track.from.y * CELL_SIZE + CELL_SIZE / 2;
-      const x2 = track.to.x * CELL_SIZE + CELL_SIZE / 2;
-      const y2 = track.to.y * CELL_SIZE + CELL_SIZE / 2;
+      const x1 = (track.from.x - offsetX) * CELL_SIZE + CELL_SIZE / 2;
+      const y1 = (track.from.y - offsetY) * CELL_SIZE + CELL_SIZE / 2;
+      const x2 = (track.to.x - offsetX) * CELL_SIZE + CELL_SIZE / 2;
+      const y2 = (track.to.y - offsetY) * CELL_SIZE + CELL_SIZE / 2;
 
       // Use line color if track belongs to a line, otherwise use default
       const lineColor = trackToLine.get(track.id);
@@ -69,12 +82,12 @@ export class RailRenderer {
     }
   }
 
-  private renderStations(state: SimulationState): void {
+  private renderStations(state: SimulationState, offsetX: number, offsetY: number): void {
     this.stationGraphics.clear();
 
     for (const station of Object.values(state.stations)) {
-      const cx = station.pos.x * CELL_SIZE + CELL_SIZE / 2;
-      const cy = station.pos.y * CELL_SIZE + CELL_SIZE / 2;
+      const cx = (station.pos.x - offsetX) * CELL_SIZE + CELL_SIZE / 2;
+      const cy = (station.pos.y - offsetY) * CELL_SIZE + CELL_SIZE / 2;
       const r = THEME.stationRadius;
 
       // Station glow
@@ -100,7 +113,7 @@ export class RailRenderer {
     }
   }
 
-  private renderTrains(state: SimulationState): void {
+  private renderTrains(state: SimulationState, offsetX: number, offsetY: number): void {
     this.trainGraphics.clear();
 
     for (const train of Object.values(state.trains)) {
@@ -117,9 +130,9 @@ export class RailRenderer {
       const actualFrom = train.direction === 1 ? fromStation : toStation;
       const actualTo = train.direction === 1 ? toStation : fromStation;
 
-      // Calculate target position
-      const targetX = (actualFrom.pos.x + (actualTo.pos.x - actualFrom.pos.x) * t) * CELL_SIZE + CELL_SIZE / 2;
-      const targetY = (actualFrom.pos.y + (actualTo.pos.y - actualFrom.pos.y) * t) * CELL_SIZE + CELL_SIZE / 2;
+      // Calculate target position (apply offset)
+      const targetX = ((actualFrom.pos.x - offsetX) + (actualTo.pos.x - actualFrom.pos.x) * t) * CELL_SIZE + CELL_SIZE / 2;
+      const targetY = ((actualFrom.pos.y - offsetY) + (actualTo.pos.y - actualFrom.pos.y) * t) * CELL_SIZE + CELL_SIZE / 2;
 
       // Get or initialize previous position
       let prevPos = this.trainPositions.get(train.id);

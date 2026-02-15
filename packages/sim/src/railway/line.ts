@@ -98,8 +98,8 @@ export class LineManager {
     return { success: true };
   }
 
-  /** Modify a line's station order */
-  static modify(state: SimulationState, lineId: string, stationIds: string[]): ActionResult {
+  /** Modify a line's station order and optionally its name/color */
+  static modify(state: SimulationState, lineId: string, stationIds: string[], name?: string, color?: string): ActionResult {
     const line = state.lines[lineId];
     if (!line) return { success: false, error: 'Line not found' };
     if (stationIds.length < 2) return { success: false, error: 'Line needs at least 2 stations' };
@@ -129,6 +129,35 @@ export class LineManager {
 
     line.stationIds = stationIds;
     line.trackIds = trackIds;
+
+    // Update name and color if provided
+    if (name !== undefined && name.length > 0) {
+      line.name = name;
+    }
+    if (color !== undefined && color.length > 0) {
+      line.color = color;
+    }
+
+    return { success: true };
+  }
+
+  /** Delete a line (must have no trains) */
+  static delete(state: SimulationState, lineId: string): ActionResult {
+    const line = state.lines[lineId];
+    if (!line) {
+      return { success: false, error: 'Line not found' };
+    }
+
+    // Check if line has any trains
+    if (line.trainCount > 0) {
+      return {
+        success: false,
+        error: `Cannot delete line with ${line.trainCount} train(s). Remove trains first.`,
+      };
+    }
+
+    // Delete the line (tracks are NOT deleted - they may be shared)
+    delete state.lines[lineId];
     return { success: true };
   }
 

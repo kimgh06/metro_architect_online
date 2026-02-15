@@ -21,6 +21,7 @@ export interface GameCallbacks {
   onStationHover?: (stationId: string | null) => void;
   onStationClick?: (stationId: string) => void;
   onTurnEnd?: (turnNumber: number, revenue: number, maintenance: number, profit: number) => void;
+  onSelectedStationsChange?: (stationIds: string[]) => void;
 }
 
 export class GameManager {
@@ -54,7 +55,7 @@ export class GameManager {
     console.log('[GM] ruleset loaded | version:', this.ruleset.version);
     this.state = createInitialState(seed, this.ruleset);
     console.log('[GM] initial state created | city:', this.state.cityWidth, 'x', this.state.cityHeight, '| funds:', this.state.economy.funds);
-    this.gameLoop = new GameLoop(seed, this.ruleset, this.state);
+    this.gameLoop = new GameLoop(seed, this.ruleset, this.state, callbacks.onTurnEnd);
     this.renderer = new GameRenderer();
     this.inputRecorder = new InputRecorder(
       seed, this.ruleset.version,
@@ -152,6 +153,7 @@ export class GameManager {
             console.log('[GM] station selected:', station.name, '| total:', this.selectedStations.length);
           }
           this.updateLinePreview();
+          this.callbacks.onSelectedStationsChange?.(this.selectedStations);
         }
       }
     });
@@ -231,25 +233,9 @@ export class GameManager {
       return;
     }
 
-    // Detect turn changes
-    const tickBefore = this.state.tick;
-    const turnBefore = Math.floor(tickBefore / this.ruleset.ticksPerTurn);
-
+    // Process tick (turn end callback is now handled inside GameLoop)
     const input = this.inputRecorder.flushTick(this.state.tick);
     this.gameLoop.processTick(this.state, input);
-
-    const tickAfter = this.state.tick;
-    const turnAfter = Math.floor(tickAfter / this.ruleset.ticksPerTurn);
-
-    // If turn changed, notify UI
-    if (turnAfter > turnBefore && this.callbacks.onTurnEnd) {
-      this.callbacks.onTurnEnd(
-        turnAfter,
-        this.state.economy.revenue,
-        this.state.economy.maintenance,
-        this.state.economy.profit,
-      );
-    }
 
     this.renderer.render(this.state);
     this.callbacks.onStateUpdate(this.state);
@@ -326,10 +312,18 @@ export class GameManager {
     return [...this.selectedStations];
   }
 
+  /** Set selected stations (for line editing) */
+  setSelectedStations(stationIds: string[]): void {
+    this.selectedStations = [...stationIds];
+    this.updateLinePreview();
+    this.callbacks.onSelectedStationsChange?.(this.selectedStations);
+  }
+
   /** Clear selected stations */
   clearSelectedStations(): void {
     this.selectedStations = [];
     this.renderer.ghost.clear();
+    this.callbacks.onSelectedStationsChange?.(this.selectedStations);
   }
 
   /** Get current build mode */

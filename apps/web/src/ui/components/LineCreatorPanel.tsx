@@ -8,23 +8,32 @@ interface LineCreatorPanelProps {
   ruleset: Ruleset;
   selectedStationIds: string[];
   onCreateLine: (stationIds: string[], name: string, color: string) => void;
+  onModifyLine?: (lineId: string, stationIds: string[], name: string, color: string) => void;
+  editingLineId?: string | null;
   onCancel: () => void;
 }
 
 const LINE_COLORS = ['#4ecdc4', '#ff6b6b', '#ffe66d', '#a78bfa', '#f472b6', '#34d399'];
 
-export function LineCreatorPanel({ state, ruleset, selectedStationIds, onCreateLine, onCancel }: LineCreatorPanelProps) {
+export function LineCreatorPanel({ state, ruleset, selectedStationIds, onCreateLine, onModifyLine, editingLineId, onCancel }: LineCreatorPanelProps) {
   const lines = Object.values(state.lines);
+  const editingLine = editingLineId ? state.lines[editingLineId] : null;
+  const isEditing = !!editingLine;
+
   const stations = selectedStationIds.map((id) => state.stations[id]).filter((s) => s !== undefined);
 
-  const [lineName, setLineName] = useState(`Line ${lines.length + 1}`);
-  const [selectedColor, setSelectedColor] = useState(LINE_COLORS[lines.length % LINE_COLORS.length]);
+  const [lineName, setLineName] = useState(editingLine?.name || `Line ${lines.length + 1}`);
+  const [selectedColor, setSelectedColor] = useState(editingLine?.color || LINE_COLORS[lines.length % LINE_COLORS.length]);
 
   const canCreate = stations.length >= 2;
 
-  const handleCreate = () => {
+  const handleSubmit = () => {
     if (canCreate) {
-      onCreateLine(selectedStationIds, lineName, selectedColor);
+      if (isEditing && editingLineId && onModifyLine) {
+        onModifyLine(editingLineId, selectedStationIds, lineName, selectedColor);
+      } else {
+        onCreateLine(selectedStationIds, lineName, selectedColor);
+      }
     }
   };
 
@@ -70,7 +79,7 @@ export function LineCreatorPanel({ state, ruleset, selectedStationIds, onCreateL
         marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid #4ecdc4',
       }}>
         <span style={{ color: '#4ecdc4', fontWeight: 'bold', fontSize: '0.85rem' }}>
-          NEW LINE
+          {isEditing ? 'EDIT LINE' : 'NEW LINE'}
         </span>
         <button
           onClick={onCancel}
@@ -189,9 +198,9 @@ export function LineCreatorPanel({ state, ruleset, selectedStationIds, onCreateL
         </div>
       </div>
 
-      {/* Create Button */}
+      {/* Submit Button */}
       <button
-        onClick={handleCreate}
+        onClick={handleSubmit}
         disabled={!canCreate || !canAffordTracks}
         style={{
           width: '100%', padding: '8px', fontFamily: 'monospace', fontSize: '0.75rem',
@@ -203,7 +212,10 @@ export function LineCreatorPanel({ state, ruleset, selectedStationIds, onCreateL
           opacity: canCreate && canAffordTracks ? 1 : 0.5,
         }}
       >
-        {missingTracks.length > 0 ? `CREATE + BUILD TRACKS ($${totalTrackCost.toLocaleString()})` : 'CREATE LINE'}
+        {isEditing
+          ? 'SAVE CHANGES'
+          : (missingTracks.length > 0 ? `CREATE + BUILD TRACKS ($${totalTrackCost.toLocaleString()})` : 'CREATE LINE')
+        }
       </button>
     </div>
   );

@@ -3,13 +3,14 @@ import { CityGenerator } from '../city/city-generator';
 
 /** Create a fresh simulation state for a given seed and ruleset */
 export function createInitialState(seed: number, ruleset: Ruleset): SimulationState {
-  const city = CityGenerator.generate(seed, ruleset);
+  const [city, cityMap] = CityGenerator.generate(seed, ruleset);
 
   return {
     tick: 0,
     seed,
     rulesetVersion: ruleset.version,
     city,
+    cityMap,
     cityWidth: ruleset.city.defaultWidth,
     cityHeight: ruleset.city.defaultHeight,
     stations: {},
@@ -43,6 +44,18 @@ export function createInitialState(seed: number, ruleset: Ruleset): SimulationSt
 
 /** Migrate simulation state to match current ruleset version */
 export function migrateState(state: SimulationState, ruleset: Ruleset): SimulationState {
+  // Build cityMap if missing (for states saved before Map architecture)
+  if (!(state as any).cityMap) {
+    console.log('[Migration] Building cityMap from existing city grid');
+    const cityMap: Record<string, any> = {};
+    for (const row of state.city) {
+      for (const cell of row) {
+        cityMap[`${cell.pos.x},${cell.pos.y}`] = cell;
+      }
+    }
+    (state as any).cityMap = cityMap;
+  }
+
   if (state.rulesetVersion === ruleset.version) {
     return state; // No migration needed
   }

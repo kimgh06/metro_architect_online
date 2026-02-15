@@ -7,6 +7,9 @@ interface LineManagerProps {
   state: SimulationState;
   ruleset: Ruleset;
   onCreateLine: (stationIds: string[], name: string, color: string) => void;
+  onModifyLine: (lineId: string, stationIds: string[], name: string, color: string) => void;
+  onEditLine: (lineId: string) => void;
+  onDeleteLine: (lineId: string) => void;
   onAddTrain: (lineId: string, tier: TrainTier) => void;
   onRemoveTrain: (lineId: string) => void;
 }
@@ -26,7 +29,7 @@ const TIER_LABELS: Record<TrainTier, string> = {
   bullet: 'Bullet',
 };
 
-export function LineManager({ state, ruleset, onCreateLine, onAddTrain, onRemoveTrain }: LineManagerProps) {
+export function LineManager({ state, ruleset, onCreateLine, onModifyLine, onEditLine, onDeleteLine, onAddTrain, onRemoveTrain }: LineManagerProps) {
   const lines = Object.values(state.lines);
   const stations = Object.values(state.stations);
   const trains = Object.values(state.trains);
@@ -93,9 +96,40 @@ export function LineManager({ state, ruleset, onCreateLine, onAddTrain, onRemove
                 }} />
                 <span style={{ color: '#e6edf3', fontWeight: 'bold' }}>{line.name}</span>
               </div>
-              <span style={{ color: '#586e75', fontSize: '0.7rem' }}>
-                {line.stationIds.length} stn
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <button
+                  onClick={() => onEditLine(line.id)}
+                  style={{
+                    ...smallBtn,
+                    color: '#a78bfa',
+                    border: '1px solid #a78bfa',
+                    padding: '2px 6px',
+                    fontSize: '0.65rem',
+                  }}
+                  title="Edit line"
+                >
+                  Edit
+                </button>
+                <button
+                  onClick={() => onDeleteLine(line.id)}
+                  style={{
+                    ...smallBtn,
+                    color: line.trainCount > 0 ? '#586e75' : '#ff6b6b',
+                    border: `1px solid ${line.trainCount > 0 ? '#586e75' : '#ff6b6b'}`,
+                    padding: '2px 6px',
+                    fontSize: '0.65rem',
+                    opacity: line.trainCount > 0 ? 0.4 : 1,
+                    cursor: line.trainCount > 0 ? 'not-allowed' : 'pointer',
+                  }}
+                  disabled={line.trainCount > 0}
+                  title={line.trainCount > 0 ? `Remove ${line.trainCount} train(s) first` : 'Delete line'}
+                >
+                  Del
+                </button>
+                <span style={{ color: '#586e75', fontSize: '0.7rem' }}>
+                  {line.stationIds.length} stn
+                </span>
+              </div>
             </div>
 
             {/* Line trains */}

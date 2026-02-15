@@ -38,6 +38,8 @@ export default function GameClient() {
   const [uploadResult, setUploadResult] = useState<{ rank?: number; error?: string }>();
   const [loaded, setLoaded] = useState(false);
   const [turnEndData, setTurnEndData] = useState<{ turnNumber: number; revenue: number; maintenance: number; profit: number } | null>(null);
+  const [editingLineId, setEditingLineId] = useState<string | null>(null);
+  const [selectedStationIds, setSelectedStationIds] = useState<string[]>([]);
 
   // Initialize game (handles React StrictMode double-mount)
   useEffect(() => {
@@ -109,7 +111,13 @@ export default function GameClient() {
         },
         onTurnEnd: (turnNumber, revenue, maintenance, profit) => {
           if (!destroyed) {
-            setTurnEndData({ turnNumber, revenue, maintenance, profit });
+            setTurnEndData({ turnNumber: turnNumber + 1, revenue, maintenance, profit }); // Display turn starting from 1
+          }
+        },
+        onSelectedStationsChange: (stationIds) => {
+          if (!destroyed) {
+            console.log('[GC] onSelectedStationsChange | count:', stationIds.length, '| ids:', stationIds);
+            setSelectedStationIds(stationIds);
           }
         },
       });
@@ -141,13 +149,24 @@ export default function GameClient() {
     };
   }, []);
 
-  // Track mouse position
+  // Track mouse position (throttled with requestAnimationFrame)
   useEffect(() => {
+    let rafId: number | null = null;
+
     function handleMouseMove(e: MouseEvent) {
-      setMousePos({ x: e.clientX, y: e.clientY });
+      if (rafId !== null) return; // Already scheduled
+
+      rafId = requestAnimationFrame(() => {
+        setMousePos({ x: e.clientX, y: e.clientY });
+        rafId = null;
+      });
     }
+
     window.addEventListener('mousemove', handleMouseMove);
-    return () => window.removeEventListener('mousemove', handleMouseMove);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Disable right-click context menu
@@ -246,8 +265,38 @@ export default function GameClient() {
 
   const handleCancelLineCreation = useCallback(() => {
     gameRef.current?.clearSelectedStations();
+    setEditingLineId(null);
     handleBuildMode('move');
   }, [handleBuildMode]);
+
+  const handleEditLine = useCallback((lineId: string) => {
+    const line = state?.lines[lineId];
+    if (!line) return;
+    setEditingLineId(lineId);
+    setSelectedStationIds(line.stationIds); // Update state immediately
+    gameRef.current?.setSelectedStations(line.stationIds);
+    handleBuildMode('line');
+  }, [state, handleBuildMode]);
+
+  const handleModifyLine = useCallback((lineId: string, stationIds: string[], name: string, color: string) => {
+    gameRef.current?.executeAction({
+      type: 'MODIFY_LINE',
+      lineId,
+      stationIds,
+      name,
+      color,
+    });
+    setEditingLineId(null);
+    gameRef.current?.clearSelectedStations();
+    handleBuildMode('move');
+  }, [handleBuildMode]);
+
+  const handleDeleteLine = useCallback((lineId: string) => {
+    gameRef.current?.executeAction({
+      type: 'DELETE_LINE',
+      lineId,
+    });
+  }, []);
 
   const handleUpload = useCallback(async () => {
     const gm = gameRef.current;
@@ -316,6 +365,9 @@ export default function GameClient() {
                   type: 'CREATE_LINE', stationIds: sIds, name, color,
                 });
               }}
+              onModifyLine={handleModifyLine}
+              onEditLine={handleEditLine}
+              onDeleteLine={handleDeleteLine}
               onAddTrain={(lineId, tier) => {
                 gameRef.current?.executeAction({ type: 'ADD_TRAIN', lineId, tier });
               }}
@@ -367,8 +419,10 @@ export default function GameClient() {
             <LineCreatorPanel
               state={state}
               ruleset={gameRef.current.getRuleset()}
-              selectedStationIds={gameRef.current.getSelectedStations()}
+              selectedStationIds={selectedStationIds}
               onCreateLine={handleCreateLine}
+              onModifyLine={handleModifyLine}
+              editingLineId={editingLineId}
               onCancel={handleCancelLineCreation}
             />
           )}

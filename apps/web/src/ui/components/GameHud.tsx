@@ -16,9 +16,9 @@ export function GameHud({ state, ruleset, paused, onPause, onResume }: GameHudPr
   const trust = state.trust;
   const trustPct = Math.trunc(trust / 10);
   const trustColor = trust >= 500 ? '#4ecdc4' : trust >= 300 ? '#f0a500' : '#ff3366';
-  const turn = Math.trunc(state.tick / ruleset.ticksPerTurn);
+  const turn = Math.trunc(state.tick / ruleset.ticksPerTurn) + 1; // Turn starts at 1
   const maxTurns = ruleset.maxTurns;
-  const timePct = Math.trunc((turn / maxTurns) * 100);
+  const timePct = Math.trunc(((turn - 1) / maxTurns) * 100); // Progress based on 0-indexed
   const tickInTurn = state.tick % ruleset.ticksPerTurn;
   const turnProgressPct = Math.trunc((tickInTurn / ruleset.ticksPerTurn) * 100);
   const profit = state.economy.profit;

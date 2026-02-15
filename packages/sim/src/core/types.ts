@@ -89,7 +89,8 @@ export interface SimulationState {
   tick: number;
   seed: number;
   rulesetVersion: string;
-  city: Cell[][]; // [y][x] grid
+  city: Cell[][]; // [y][x] grid (for storage/iteration)
+  cityMap: Record<string, Cell>; // coordinate lookup: key = "x,y"
   cityWidth: number;
   cityHeight: number;
   stations: Record<string, Station>;
@@ -120,7 +121,8 @@ export type PlayerAction =
   | { type: 'REMOVE_STATION'; stationId: string }
   | { type: 'RENAME_STATION'; stationId: string; newName: string }
   | { type: 'CREATE_LINE'; stationIds: string[]; name: string; color: string }
-  | { type: 'MODIFY_LINE'; lineId: string; stationIds: string[] }
+  | { type: 'MODIFY_LINE'; lineId: string; stationIds: string[]; name?: string; color?: string }
+  | { type: 'DELETE_LINE'; lineId: string }
   | { type: 'ADD_TRAIN'; lineId: string; tier: TrainTier }
   | { type: 'REMOVE_TRAIN'; lineId: string };
 
@@ -194,7 +196,7 @@ export interface Ruleset {
   };
   ticksPerTurn: number;
   maxTurns: number; // game ends after this many turns
-  maxTicks: number; // DEPRECATED: Use maxTurns instead (calculated as maxTurns * ticksPerTurn)
+  maxTicks?: number; // DEPRECATED: Auto-calculated as maxTurns * ticksPerTurn
   heatmapUpdateInterval: number;
 }
 

@@ -2,9 +2,9 @@ export const THEME = {
   bg: 0x0a0e17,
   gridLine: 0x1a2332,
   gridLineAccent: 0x243447,
-  zoneR: 0x1b3a4b,
-  zoneC: 0x2d1b4b,
-  zoneI: 0x3a2a1b,
+  zoneR: 0x2d5a6b,  // 주거 - 밝은 청록 (기존 대비 2배 밝기)
+  zoneC: 0x4a3a6b,  // 상업 - 밝은 보라 (기존 대비 2배 밝기)
+  zoneI: 0x5a4a3b,  // 업무 - 밝은 갈색 (기존 대비 2배 밝기)
   zoneEmpty: 0x0f1520,
   track: 0x4ecdc4,
   trackGhost: 0x4ecdc4,

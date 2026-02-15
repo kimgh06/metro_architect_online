@@ -7,14 +7,17 @@ import { TrustManager } from '../economy/trust';
 import { DemandModel } from '../demand/demand-model';
 import { ODMatrix } from '../demand/od-matrix';
 import { migrateState } from './simulation-state';
+import { CityGenerator } from '../city/city-generator';
 
 export class GameLoop {
   private rng: PRNG;
   private ruleset: Ruleset;
   private demandModel: DemandModel;
+  private onTurnEnd?: (turnNumber: number, revenue: number, maintenance: number, profit: number) => void;
 
-  constructor(seed: number, ruleset: Ruleset, state: SimulationState) {
+  constructor(seed: number, ruleset: Ruleset, state: SimulationState, onTurnEnd?: (turnNumber: number, revenue: number, maintenance: number, profit: number) => void) {
     console.log('[GL] constructor | seed:', seed, '| startTick:', state.tick);
+    this.onTurnEnd = onTurnEnd;
 
     // Migrate state if needed
     migrateState(state, ruleset);
@@ -78,7 +81,30 @@ export class GameLoop {
       const turnNum = state.tick / this.ruleset.ticksPerTurn;
       EconomyManager.processTurn(state, this.ruleset);
       TrustManager.updateTrust(state, this.ruleset);
-      console.log('[GL] turn', turnNum, '| funds:', state.economy.funds, '| profit:', state.economy.profit, '| trust:', state.trust, '| passengers:', state.turnProcessedPassengers, '| stations:', Object.keys(state.stations).length, '| trains:', Object.keys(state.trains).length);
+
+      // Expand city by one row or column randomly
+      const oldWidth = state.cityWidth;
+      const oldHeight = state.cityHeight;
+      const [expandedCity, cityMap, direction] = CityGenerator.expandCity(state.city, this.rng, this.ruleset);
+      state.city = expandedCity;
+      state.cityMap = cityMap;
+      state.cityHeight = state.city.length;
+      state.cityWidth = state.city[0]?.length || 0;
+
+      // NOTE: Station/track coordinates use absolute positioning (same as cells).
+      // Renderer calculates minX/minY offset automatically, so no coordinate shift needed.
+      // Shifting would cause double-offset and misalignment.
+
+      // Rebuild OD matrix with expanded city
+      const odMatrix = ODMatrix.build(state.city);
+      this.demandModel = new DemandModel(odMatrix);
+
+      console.log('[GL] turn', turnNum, '| funds:', state.economy.funds, '| profit:', state.economy.profit, '| trust:', state.trust, '| passengers:', state.turnProcessedPassengers, '| stations:', Object.keys(state.stations).length, '| trains:', Object.keys(state.trains).length, '| city:', oldWidth + 'x' + oldHeight, '->', state.cityWidth + 'x' + state.cityHeight);
+
+      // Notify UI of turn end (AFTER economics are processed)
+      if (this.onTurnEnd) {
+        this.onTurnEnd(turnNum, state.economy.revenue, state.economy.maintenance, state.economy.profit);
+      }
 
       // Check lose conditions
       const loseReason = TrustManager.checkLoseCondition(state, this.ruleset);

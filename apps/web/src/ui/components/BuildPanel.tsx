@@ -9,7 +9,7 @@ interface BuildPanelProps {
 }
 
 const MODES: { mode: BuildMode; label: string; key: string; cost?: number; icon: string }[] = [
-  { mode: 'select', label: 'SELECT', key: '1', icon: '[ ]' },
+  { mode: 'move', label: 'MOVE', key: '1', icon: '↔↕' },
   { mode: 'track', label: 'TRACK', key: '2', cost: 1000, icon: '---' },
   { mode: 'station', label: 'STATION', key: '3', cost: 15000, icon: '[O]' },
   { mode: 'line', label: 'LINE', key: '4', icon: '~L~' },
@@ -62,7 +62,7 @@ export function BuildPanel({ currentMode, onModeChange, funds }: BuildPanelProps
               fontSize: '0.6rem',
               color: active ? '#0a0e17' : cantAfford ? '#ff3366' : '#586e75',
             }}>
-              {cost !== undefined ? `$${cost.toLocaleString()}` : key === '1' ? 'ESC' : 'MANAGE'}
+              {cost !== undefined ? `$${cost.toLocaleString()}` : key === '1' ? 'ZOOM' : 'MANAGE'}
             </span>
           </button>
         );

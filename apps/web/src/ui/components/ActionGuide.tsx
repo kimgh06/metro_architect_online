@@ -59,8 +59,8 @@ function getModeHint(buildMode: BuildMode, trackStarted: boolean): string | null
         : 'Click the start point for the track';
     case 'line':
       return 'Use the right panel to manage lines';
-    case 'select':
-      return null;
+    case 'move':
+      return 'Drag to move, scroll to zoom. Press [ESC] or [1-4] to build';
   }
 }
 
@@ -70,12 +70,12 @@ export function ActionGuide({ state, buildMode, trackStarted }: ActionGuideProps
   const currentStep = steps.find((s) => !s.done);
   const modeHint = getModeHint(buildMode, trackStarted);
 
-  // Don't show guide after all steps are complete and we're in select mode
+  // Don't show guide after all steps are complete and we're in move mode
   if (allDone && !modeHint) return null;
 
   return (
     <div style={{
-      position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)',
+      position: 'absolute', bottom: 100, left: '50%', transform: 'translateX(-50%)',
       fontFamily: 'monospace', pointerEvents: 'none', textAlign: 'center',
       maxWidth: '500px',
     }}>

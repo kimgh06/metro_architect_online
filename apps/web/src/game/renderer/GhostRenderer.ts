@@ -1,5 +1,5 @@
 import { Container, Graphics, Text, TextStyle } from 'pixi.js';
-import type { GridPos, Ruleset } from '@metro/sim';
+import type { GridPos, Station } from '@metro/sim';
 import { THEME, CELL_SIZE, TRACK_WIDTH } from './theme';
 
 const COST_STYLE = new TextStyle({
@@ -74,6 +74,54 @@ export class GhostRenderer {
     this.costText.style.fill = canAfford ? THEME.hudAccent : THEME.deficit;
     this.costText.position.set(cx + 10, cy - 15);
     this.costText.visible = true;
+  }
+
+  /** Show line creation preview with selected stations */
+  showLinePreview(selectedStations: Station[]): void {
+    this.ghostGraphics.clear();
+    this.costText.visible = false;
+
+    if (selectedStations.length === 0) return;
+
+    // Highlight selected stations
+    for (const station of selectedStations) {
+      const cx = station.pos.x * CELL_SIZE + CELL_SIZE / 2;
+      const cy = station.pos.y * CELL_SIZE + CELL_SIZE / 2;
+
+      // Pulsing highlight ring
+      this.ghostGraphics.circle(cx, cy, THEME.stationRadius + 4);
+      this.ghostGraphics.stroke({ width: 2, color: THEME.hudAccent, alpha: 0.8 });
+    }
+
+    // Draw connection lines between consecutive selected stations
+    if (selectedStations.length >= 2) {
+      for (let i = 0; i < selectedStations.length - 1; i++) {
+        const s1 = selectedStations[i];
+        const s2 = selectedStations[i + 1];
+
+        const x1 = s1.pos.x * CELL_SIZE + CELL_SIZE / 2;
+        const y1 = s1.pos.y * CELL_SIZE + CELL_SIZE / 2;
+        const x2 = s2.pos.x * CELL_SIZE + CELL_SIZE / 2;
+        const y2 = s2.pos.y * CELL_SIZE + CELL_SIZE / 2;
+
+        // Dashed preview line
+        this.ghostGraphics.moveTo(x1, y1);
+        this.ghostGraphics.lineTo(x2, y2);
+        this.ghostGraphics.stroke({ width: TRACK_WIDTH + 1, color: THEME.hudAccent, alpha: 0.5 });
+      }
+    }
+
+    // Show count badge on first station
+    if (selectedStations.length > 0) {
+      const first = selectedStations[0];
+      const cx = first.pos.x * CELL_SIZE + CELL_SIZE / 2;
+      const cy = first.pos.y * CELL_SIZE + CELL_SIZE / 2;
+
+      this.costText.text = `${selectedStations.length} stations`;
+      this.costText.style.fill = THEME.hudAccent;
+      this.costText.position.set(cx + 10, cy - 15);
+      this.costText.visible = true;
+    }
   }
 
   clear(): void {
