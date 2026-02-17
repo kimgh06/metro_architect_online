@@ -126,16 +126,30 @@ export class GameRenderer {
   screenToGrid(screenX: number, screenY: number): { x: number; y: number } | null {
     if (!this.currentState) return null;
 
+    // Calculate minX/minY offset from city (same as renderers)
+    let minX = 0, minY = 0;
+    if (this.currentState.city.length > 0) {
+      minX = Infinity;
+      minY = Infinity;
+      for (const row of this.currentState.city) {
+        for (const cell of row) {
+          minX = Math.min(minX, cell.pos.x);
+          minY = Math.min(minY, cell.pos.y);
+        }
+      }
+    }
+
     const scale = this.worldContainer.scale.x;
     const localX = (screenX - this.worldContainer.position.x) / scale;
     const localY = (screenY - this.worldContainer.position.y) / scale;
-    const gx = Math.floor(localX / CELL_SIZE);
-    const gy = Math.floor(localY / CELL_SIZE);
+    // Convert to grid coordinates WITH offset (to match cell.pos)
+    const gx = Math.floor(localX / CELL_SIZE) + minX;
+    const gy = Math.floor(localY / CELL_SIZE) + minY;
 
     // Use cityMap for precise coordinate validation (O(1) lookup)
     const cellKey = `${gx},${gy}`;
     if (!this.currentState.cityMap[cellKey]) {
-      console.log('[GR] screenToGrid | out of bounds | screen:', screenX.toFixed(0), screenY.toFixed(0), '| grid:', gx, gy);
+      console.log('[GR] screenToGrid | out of bounds | screen:', screenX.toFixed(0), screenY.toFixed(0), '| grid:', gx, gy, '| minX:', minX, 'minY:', minY);
       return null;
     }
 

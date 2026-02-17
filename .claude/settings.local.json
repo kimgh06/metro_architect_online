@@ -1,0 +1,42 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm --filter @metro/database db:generate:*)",
+      "Bash(pnpm --filter @metro/sim test:*)",
+      "Bash(pnpm --filter @metro/api dev:*)",
+      "Bash(pnpm --filter @metro/database build:*)",
+      "Bash(pnpm --filter @metro/database add:*)",
+      "Bash(npx tsc:*)",
+      "Bash(cmd //c \"taskkill /PID 80112 /F\")",
+      "Bash(pnpm --filter @metro/api add:*)",
+      "Bash(DATABASE_URL=postgresql://metro:metro_pass@localhost:2702/metro_db npx prisma db push:*)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(cmd /c \"tasklist /FI \"\"PID eq 141216\"\" /V /FO CSV\")",
+      "Bash(tasklist:*)",
+      "Bash(cmd /c \"tasklist /FI \"\"PID eq 141216\"\"\")",
+      "Bash(wmic process where \"ProcessId=141216\" get Name,CommandLine,ExecutablePath /FORMAT:LIST)",
+      "Bash(cmd /c \"taskkill /PID 141216 /F\")",
+      "Bash(wmic process where \"ProcessId=141216\" get Name:*)",
+      "Bash(wmic:*)",
+      "Bash(cmd /c \"taskkill /PID 116320 /T /F\")",
+      "Bash(cmd /c:*)",
+      "Bash(cmd /c \"taskkill /PID 116320 /F\")",
+      "Bash(powershell -Command:*)",
+      "Bash(git add:*)",
+      "Bash(pnpm build:*)",
+      "Bash(pnpm --filter @metro/web exec tsc:*)",
+      "Bash(pnpm --filter @metro/sim exec tsc:*)",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nfeat: 열차 시스템 개선 - 가속도 물리 + 3단계 등급\n\n열차에 가속도/감속도 물리 시스템과 3가지 등급\\(Local/Express/Bullet\\)을 추가하여\n전략적 깊이와 시각적 완성도를 향상시킴.\n\n- 가속도 시스템: 열차가 역 접근 시 감속, 출발 시 가속, 정차 시간 추가\n- 3단계 등급: Local\\(고용량\\), Express\\(균형\\), Bullet\\(초고속\\) - 비용/속도/용량 차별화\n- UI 개선: LineManager에 tier 선택 드롭다운, 열차 목록, 노선별 수익 표시\n- 렌더링: 등급별 색상\\(노랑/빨강/보라\\), 크기, 속도 기반 glow, 탑승률 표시\n- 마이그레이션: v1.0.0 → v1.1.0 자동 업그레이드 \\(기존 열차 → Local\\)\n\nSimulation:\n- packages/sim/src/core/types.ts: Train/Line interface 확장 \\(tier, currentSpeed, acceleration 등\\)\n- packages/sim/src/core/ruleset.json: v1.1.0, tier 정의 추가\n- packages/sim/src/railway/train.ts: tickTrains\\(\\) 가속도 로직, addTrain\\(\\) tier 파라미터\n- packages/sim/src/engine/simulation-state.ts: migrateState\\(\\) 함수 추가\n- packages/sim/src/economy/economy-manager.ts: 등급별 유지비 계산\n- packages/sim/src/engine/action-handler.ts: ADD_TRAIN에 tier 전달\n\nUI:\n- apps/web/src/ui/components/LineManager.tsx: tier 선택, 열차 목록, 수익 표시\n- apps/web/src/game/renderer/RailRenderer.ts: 등급별 색상/크기/glow/탑승률\n- apps/web/src/game/renderer/theme.ts: TIER_COLORS 추가\n- apps/web/src/app/game/GameClient.tsx: onAddTrain에 tier 파라미터 전달\n\nCo-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>\nEOF\n\\)\")",
+      "Bash(pnpm exec tsc:*)",
+      "Bash(git reset:*)",
+      "Bash(git commit:*)",
+      "Bash(pnpm tsc:*)",
+      "Bash(find:*)",
+      "Bash(git log:*)",
+      "Bash(npm run build:sim:*)",
+      "Bash(npm run build)",
+      "Bash(npm run build:*)"
+    ]
+  }
+}

@@ -1,22 +1,36 @@
-import { PRNG } from '../core/prng';
-import type { SimulationState, Ruleset, TickInput } from '../core/types';
-import { ActionHandler } from './action-handler';
-import { TrainManager } from '../railway/train';
-import { EconomyManager } from '../economy/economy-manager';
-import { TrustManager } from '../economy/trust';
-import { DemandModel } from '../demand/demand-model';
-import { ODMatrix } from '../demand/od-matrix';
-import { migrateState } from './simulation-state';
-import { CityGenerator } from '../city/city-generator';
+import { PRNG } from "../core/prng";
+import type { SimulationState, Ruleset, TickInput } from "../core/types";
+import { ActionHandler } from "./action-handler";
+import { TrainManager } from "../railway/train";
+import { EconomyManager } from "../economy/economy-manager";
+import { TrustManager } from "../economy/trust";
+import { DemandModel } from "../demand/demand-model";
+import { ODMatrix } from "../demand/od-matrix";
+import { migrateState } from "./simulation-state";
+import { CityGenerator } from "../city/city-generator";
 
 export class GameLoop {
   private rng: PRNG;
   private ruleset: Ruleset;
   private demandModel: DemandModel;
-  private onTurnEnd?: (turnNumber: number, revenue: number, maintenance: number, profit: number) => void;
+  private onTurnEnd?: (
+    turnNumber: number,
+    revenue: number,
+    maintenance: number,
+    profit: number,
+  ) => void;
 
-  constructor(seed: number, ruleset: Ruleset, state: SimulationState, onTurnEnd?: (turnNumber: number, revenue: number, maintenance: number, profit: number) => void) {
-    console.log('[GL] constructor | seed:', seed, '| startTick:', state.tick);
+  constructor(
+    seed: number,
+    ruleset: Ruleset,
+    state: SimulationState,
+    onTurnEnd?: (
+      turnNumber: number,
+      revenue: number,
+      maintenance: number,
+      profit: number,
+    ) => void,
+  ) {
     this.onTurnEnd = onTurnEnd;
 
     // Migrate state if needed
@@ -34,7 +48,6 @@ export class GameLoop {
     // Build OD matrix from city
     const odMatrix = ODMatrix.build(state.city);
     this.demandModel = new DemandModel(odMatrix);
-    console.log('[GL] OD matrix built | entries:', odMatrix.entries.length);
   }
 
   /**
@@ -60,7 +73,11 @@ export class GameLoop {
     }
 
     // 2. Generate demand - add passengers to stations
-    const newPassengers = this.demandModel.generateDemand(state, this.rng, this.ruleset);
+    const newPassengers = this.demandModel.generateDemand(
+      state,
+      this.rng,
+      this.ruleset,
+    );
     for (const [stationId, passengers] of newPassengers) {
       const station = state.stations[stationId];
       if (station) {
@@ -83,33 +100,52 @@ export class GameLoop {
       TrustManager.updateTrust(state, this.ruleset);
 
       // Expand city by one row or column randomly
-      const oldWidth = state.cityWidth;
-      const oldHeight = state.cityHeight;
-      const [expandedCity, cityMap, direction] = CityGenerator.expandCity(state.city, this.rng, this.ruleset);
+      const [expandedCity, cityMap, direction] = CityGenerator.expandCity(
+        state.city,
+        this.rng,
+        this.ruleset,
+      );
       state.city = expandedCity;
       state.cityMap = cityMap;
       state.cityHeight = state.city.length;
       state.cityWidth = state.city[0]?.length || 0;
 
-      // NOTE: Station/track coordinates use absolute positioning (same as cells).
-      // Renderer calculates minX/minY offset automatically, so no coordinate shift needed.
-      // Shifting would cause double-offset and misalignment.
+      // When expanding top/left, shift existing stations and tracks to maintain alignment
+      if (direction === 'top') {
+        for (const station of Object.values(state.stations)) {
+          station.pos.y += 1;
+        }
+        for (const track of Object.values(state.tracks)) {
+          track.from.y += 1;
+          track.to.y += 1;
+        }
+      } else if (direction === 'left') {
+        for (const station of Object.values(state.stations)) {
+          station.pos.x += 1;
+        }
+        for (const track of Object.values(state.tracks)) {
+          track.from.x += 1;
+          track.to.x += 1;
+        }
+      }
 
       // Rebuild OD matrix with expanded city
       const odMatrix = ODMatrix.build(state.city);
       this.demandModel = new DemandModel(odMatrix);
 
-      console.log('[GL] turn', turnNum, '| funds:', state.economy.funds, '| profit:', state.economy.profit, '| trust:', state.trust, '| passengers:', state.turnProcessedPassengers, '| stations:', Object.keys(state.stations).length, '| trains:', Object.keys(state.trains).length, '| city:', oldWidth + 'x' + oldHeight, '->', state.cityWidth + 'x' + state.cityHeight);
-
       // Notify UI of turn end (AFTER economics are processed)
       if (this.onTurnEnd) {
-        this.onTurnEnd(turnNum, state.economy.revenue, state.economy.maintenance, state.economy.profit);
+        this.onTurnEnd(
+          turnNum,
+          state.economy.revenue,
+          state.economy.maintenance,
+          state.economy.profit,
+        );
       }
 
       // Check lose conditions
       const loseReason = TrustManager.checkLoseCondition(state, this.ruleset);
       if (loseReason) {
-        console.warn('[GL] GAME OVER |', loseReason, '| tick:', state.tick);
         state.gameOver = true;
         state.gameOverReason = loseReason;
         return;
@@ -119,9 +155,8 @@ export class GameLoop {
     // 6. Check max turns (game time limit)
     const currentTurn = Math.floor(state.tick / this.ruleset.ticksPerTurn);
     if (currentTurn >= this.ruleset.maxTurns) {
-      console.log('[GL] GAME OVER | time limit | turn:', currentTurn, '| tick:', state.tick);
       state.gameOver = true;
-      state.gameOverReason = 'Time limit reached';
+      state.gameOverReason = "Time limit reached";
       return;
     }
 
@@ -135,9 +170,10 @@ export class GameLoop {
     let totalCongestion = 0;
     for (const station of stations) {
       // Congestion = waitingPassengers / capacity * 1000 (permille)
-      const congestion = Math.min(1000, Math.trunc(
-        (station.waitingPassengers * 1000) / station.capacity,
-      ));
+      const congestion = Math.min(
+        1000,
+        Math.trunc((station.waitingPassengers * 1000) / station.capacity),
+      );
       totalCongestion += congestion;
     }
 

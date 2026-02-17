@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "city": {
     "defaultWidth": 3,
     "defaultHeight": 3,
@@ -28,7 +28,15 @@
   "demand": {
     "baseGenerationRate": 30,
     "peakMultiplier": 2000,
-    "decayRate": 50
+    "decayRate": 50,
+    "morningPeakStart": 50,
+    "morningPeakEnd": 150,
+    "eveningPeakStart": 300,
+    "eveningPeakEnd": 400,
+    "congestionThreshold": 800,
+    "congestionDemandPenalty": 500,
+    "trustMultiplierMin": 700,
+    "trustMultiplierMax": 1300
   },
   "train": {
     "defaultCapacity": 100,

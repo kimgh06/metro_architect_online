@@ -1,6 +1,6 @@
 import { PRNG } from '../core/prng';
 import type { SimulationState, Passenger, Ruleset } from '../core/types';
-import { ODMatrix } from './od-matrix';
+import { ODMatrix, type ODEntry } from './od-matrix';
 
 /**
  * Manages passenger demand generation and station assignment.
@@ -12,6 +12,31 @@ export class DemandModel {
 
   constructor(odMatrix: ODMatrix) {
     this.odMatrix = odMatrix;
+  }
+
+  /**
+   * Select a weighted random OD entry based on demand weights.
+   * Uses cumulative distribution for weighted selection.
+   */
+  private selectWeightedODEntry(rng: PRNG): ODEntry {
+    const totalWeight = this.odMatrix.totalWeight();
+    if (totalWeight === 0) {
+      // Fallback to uniform selection if no weights
+      return this.odMatrix.entries[rng.range(0, this.odMatrix.entries.length - 1)];
+    }
+
+    const rand = rng.range(0, totalWeight - 1);
+    let cumulative = 0;
+
+    for (const entry of this.odMatrix.entries) {
+      cumulative += entry.weight;
+      if (rand < cumulative) {
+        return entry;
+      }
+    }
+
+    // Fallback (should never happen)
+    return this.odMatrix.entries[this.odMatrix.entries.length - 1];
   }
 
   /**
@@ -31,14 +56,63 @@ export class DemandModel {
     const stationList = Object.values(state.stations);
     if (stationList.length === 0) return newPassengers;
 
-    // Determine how many passengers to generate this tick
     const baseCount = ruleset.demand.baseGenerationRate;
-    const count = Math.max(1, Math.trunc(baseCount * stationList.length / 10));
+    const tickInTurn = state.tick % ruleset.ticksPerTurn;
+
+    // Time-of-day multiplier (rush hour system)
+    let timeMultiplier = 1000; // 1.0x default (permille scale)
+    const isMorningRush = tickInTurn >= ruleset.demand.morningPeakStart &&
+                          tickInTurn < ruleset.demand.morningPeakEnd;
+    const isEveningRush = tickInTurn >= ruleset.demand.eveningPeakStart &&
+                          tickInTurn < ruleset.demand.eveningPeakEnd;
+
+    if (isMorningRush || isEveningRush) {
+      timeMultiplier = ruleset.demand.peakMultiplier; // 2000 = 2.0x
+    }
+
+    // Congestion feedback multiplier
+    let totalCongestion = 0;
+    for (const station of stationList) {
+      const congestion = Math.min(1000,
+        Math.trunc((station.waitingPassengers * 1000) / station.capacity)
+      );
+      totalCongestion += congestion;
+    }
+    const avgCongestion = stationList.length > 0
+      ? Math.trunc(totalCongestion / stationList.length)
+      : 0;
+
+    let congestionMultiplier = 1000; // 1.0x default
+    if (avgCongestion > ruleset.demand.congestionThreshold) {
+      congestionMultiplier = ruleset.demand.congestionDemandPenalty; // 500 = 0.5x
+    }
+
+    // Trust-based demand scaling
+    const trustRange = ruleset.demand.trustMultiplierMax - ruleset.demand.trustMultiplierMin;
+    const trustMultiplier = ruleset.demand.trustMultiplierMin +
+      Math.trunc(state.trust * trustRange / 1000);
+
+    // Determine how many passengers to generate this tick (combine all multipliers)
+    const count = Math.max(1, Math.trunc(
+      baseCount * stationList.length *
+      timeMultiplier * congestionMultiplier * trustMultiplier /
+      10 / 1000 / 1000 / 1000
+    ));
+
+    // Log demand modifiers every 100 ticks for debugging
+    if (state.tick % 100 === 0 && count > 0) {
+      console.log(
+        `[Demand] tick:${state.tick} count:${count} ` +
+        `time:${(timeMultiplier / 1000).toFixed(1)}x ` +
+        `congestion:${(congestionMultiplier / 1000).toFixed(1)}x ` +
+        `trust:${(trustMultiplier / 1000).toFixed(2)}x ` +
+        `(rush:${isMorningRush ? 'MORNING' : isEveningRush ? 'EVENING' : 'OFF'})`
+      );
+    }
 
     for (let i = 0; i < count; i++) {
-      // Pick a random OD entry weighted by demand
-      const entryIdx = rng.range(0, this.odMatrix.entries.length - 1);
-      const entry = this.odMatrix.entries[entryIdx];
+      // Pick a weighted random OD entry based on population and distance
+      const entry = this.selectWeightedODEntry(rng);
 
       // Find nearest station to origin
       const originStation = this.findNearestStation(

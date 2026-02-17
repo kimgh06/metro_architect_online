@@ -169,6 +169,14 @@ export interface Ruleset {
     baseGenerationRate: number;
     peakMultiplier: number;
     decayRate: number;
+    morningPeakStart: number;
+    morningPeakEnd: number;
+    eveningPeakStart: number;
+    eveningPeakEnd: number;
+    congestionThreshold: number;
+    congestionDemandPenalty: number;
+    trustMultiplierMin: number;
+    trustMultiplierMax: number;
   };
   train: {
     // DEPRECATED: Use tier-specific values instead

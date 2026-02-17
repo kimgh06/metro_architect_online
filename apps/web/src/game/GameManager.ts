@@ -11,6 +11,7 @@ import {
 import { TrackManager } from '@metro/sim';
 import { GameRenderer } from './renderer/GameRenderer';
 import { InputRecorder } from './InputRecorder';
+import { AudioManager } from './audio/AudioManager';
 
 export type BuildMode = 'track' | 'station' | 'move' | 'line';
 
@@ -31,6 +32,7 @@ export class GameManager {
   private renderer: GameRenderer;
   private inputRecorder: InputRecorder;
   private callbacks: GameCallbacks;
+  private audio: AudioManager;
 
   private running = false;
   private tickInterval: ReturnType<typeof setInterval> | null = null;
@@ -55,13 +57,14 @@ export class GameManager {
     console.log('[GM] ruleset loaded | version:', this.ruleset.version);
     this.state = createInitialState(seed, this.ruleset);
     console.log('[GM] initial state created | city:', this.state.cityWidth, 'x', this.state.cityHeight, '| funds:', this.state.economy.funds);
-    this.gameLoop = new GameLoop(seed, this.ruleset, this.state, callbacks.onTurnEnd);
+    this.gameLoop = new GameLoop(seed, this.ruleset, this.state, this.handleTurnEnd.bind(this));
     this.renderer = new GameRenderer();
     this.inputRecorder = new InputRecorder(
       seed, this.ruleset.version,
       this.state.cityWidth, this.state.cityHeight,
     );
     this.callbacks = callbacks;
+    this.audio = new AudioManager();
 
     this.readyPromise = this.initRenderer(container).catch((err) => {
       console.error('[GM] init failed:', err);
@@ -229,6 +232,7 @@ export class GameManager {
     if (this.state.gameOver) {
       this.pause();
       const score = ScoreCalculator.calculate(this.state, this.ruleset);
+      this.audio.playSFX('game_over');
       this.callbacks.onGameOver(this.state, score);
       return;
     }
@@ -239,6 +243,24 @@ export class GameManager {
 
     this.renderer.render(this.state);
     this.callbacks.onStateUpdate(this.state);
+  }
+
+  /** Handle turn end with sound effects */
+  private handleTurnEnd(turnNumber: number, revenue: number, maintenance: number, profit: number): void {
+    // Play sound based on profit/loss
+    if (profit > 0) {
+      this.audio.playSFX('revenue_gain');
+    } else if (profit < 0) {
+      this.audio.playSFX('revenue_loss');
+    }
+
+    // Play turn end notification sound
+    this.audio.playSFX('turn_end');
+
+    // Call original callback
+    if (this.callbacks.onTurnEnd) {
+      this.callbacks.onTurnEnd(turnNumber, revenue, maintenance, profit);
+    }
   }
 
   /** Execute a player action with immediate pre-validation */
@@ -253,6 +275,22 @@ export class GameManager {
     console.log('[GM] action queued |', action.type);
     this.inputRecorder.addAction(action);
     this.callbacks.onActionResult(true);
+
+    // Play sound effects based on action type through AudioManager
+    switch (action.type) {
+      case 'BUILD_STATION':
+        this.audio.playSFX('station_build');
+        break;
+      case 'BUILD_TRACK':
+        this.audio.playSFX('track_build');
+        break;
+      case 'ADD_TRAIN':
+        this.audio.playSFX('train_add');
+        break;
+      case 'CREATE_LINE':
+        this.audio.playSFX('ui_click');
+        break;
+    }
   }
 
   /** Quick pre-validation without mutating state */
@@ -383,10 +421,16 @@ export class GameManager {
     this.renderer.resetCamera();
   }
 
+  /** Get audio manager (for volume/mute controls) */
+  getAudioManager(): AudioManager {
+    return this.audio;
+  }
+
   /** Destroy and clean up */
   destroy(): void {
     console.log('[GM] destroy()');
     this.pause();
     this.renderer.destroy();
+    this.audio.destroy();
   }
 }

@@ -15,6 +15,7 @@ import { MicroBadge } from '@/ui/components/MicroBadge';
 import { SettingsModal } from '@/ui/components/SettingsModal';
 import { ActionGuide } from '@/ui/components/ActionGuide';
 import { TurnEndNotification } from '@/ui/components/TurnEndNotification';
+import { AudioControls } from '@/ui/components/AudioControls';
 import { uploadReplay } from '@/game/ReplayUploader';
 import type { HeatmapMode } from '@/game/renderer/HeatmapRenderer';
 
@@ -354,6 +355,7 @@ export default function GameClient() {
           <GameHud state={state} ruleset={gameRef.current.getRuleset()} paused={paused} onPause={handlePause} onResume={handleResume} />
           <BuildPanel currentMode={buildMode} onModeChange={handleBuildMode} funds={state.economy.funds} />
           <HeatmapToggle mode={heatmapMode} onChange={handleHeatmapChange} />
+          <AudioControls audioManager={gameRef.current.getAudioManager()} />
 
           {/* Line Manager (hidden when in line creation mode) */}
           {buildMode !== 'line' && (

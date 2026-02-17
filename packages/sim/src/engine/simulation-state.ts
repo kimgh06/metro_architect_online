@@ -93,5 +93,14 @@ export function migrateState(state: SimulationState, ruleset: Ruleset): Simulati
     state.rulesetVersion = '1.1.0';
   }
 
+  // Migration: 1.1.0 -> 1.2.0 (enhanced demand system)
+  if (state.rulesetVersion === '1.1.0' && ruleset.version === '1.2.0') {
+    // No state fields to migrate - demand parameters only affect runtime calculation
+    // The new demand multipliers (rush hour, congestion feedback, trust) are
+    // calculated dynamically and don't require stored state changes
+    state.rulesetVersion = '1.2.0';
+    console.log('[Migration] 1.1.0 → 1.2.0: Enhanced demand system with rush hour, congestion feedback, and trust modulation');
+  }
+
   return state;
 }
