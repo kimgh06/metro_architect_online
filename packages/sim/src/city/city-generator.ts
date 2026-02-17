@@ -105,11 +105,7 @@ export class CityGenerator {
       for (let i = 0; i < newRow.length; i++) {
         newRow[i]!.pos.x = minX + i;
       }
-      // Shift existing cells' y coordinates down by 1
-      const shiftedCity = city.map((row) =>
-        row.map((cell) => ({ ...cell, pos: { x: cell.pos.x, y: cell.pos.y + 1 } }))
-      );
-      const expandedCity = [newRow, ...shiftedCity];
+      const expandedCity = [newRow, ...city];
       return [expandedCity, this.buildCityMap(expandedCity), "top"];
     } else if (direction === 1) {
       // Expand bottom: add new row with y = maxY + 1
@@ -124,9 +120,7 @@ export class CityGenerator {
       const expandedCity = city.map((row, idx) => {
         const y = minY + idx;
         const newCell = this.generateCell(minX - 1, y, rng, ruleset);
-        // Shift existing cells' x coordinates right by 1
-        const shiftedRow = row.map((cell) => ({ ...cell, pos: { x: cell.pos.x + 1, y: cell.pos.y } }));
-        return [newCell, ...shiftedRow];
+        return [newCell, ...row];
       });
       return [expandedCity, this.buildCityMap(expandedCity), "left"];
     } else {

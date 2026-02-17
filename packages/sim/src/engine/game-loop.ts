@@ -100,7 +100,7 @@ export class GameLoop {
       TrustManager.updateTrust(state, this.ruleset);
 
       // Expand city by one row or column randomly
-      const [expandedCity, cityMap, direction] = CityGenerator.expandCity(
+      const [expandedCity, cityMap] = CityGenerator.expandCity(
         state.city,
         this.rng,
         this.ruleset,
@@ -109,25 +109,6 @@ export class GameLoop {
       state.cityMap = cityMap;
       state.cityHeight = state.city.length;
       state.cityWidth = state.city[0]?.length || 0;
-
-      // When expanding top/left, shift existing stations and tracks to maintain alignment
-      if (direction === 'top') {
-        for (const station of Object.values(state.stations)) {
-          station.pos.y += 1;
-        }
-        for (const track of Object.values(state.tracks)) {
-          track.from.y += 1;
-          track.to.y += 1;
-        }
-      } else if (direction === 'left') {
-        for (const station of Object.values(state.stations)) {
-          station.pos.x += 1;
-        }
-        for (const track of Object.values(state.tracks)) {
-          track.from.x += 1;
-          track.to.x += 1;
-        }
-      }
 
       // Rebuild OD matrix with expanded city
       const odMatrix = ODMatrix.build(state.city);
